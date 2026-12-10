@@ -8,7 +8,24 @@
   --blue: #3159c9;
   --blue-dark: #2346a8;
   --line: #dce3ee;
+  --line-soft: #e3e8f1;
   --muted: #657187;
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --control-h: 32px;
+  --control-h-sm: 24px;
+  --text-xs: .8rem;
+  --text-sm: .85rem;
+  --text-base: .92rem;
+  --shadow-soft: 0 2px 8px rgb(34 54 93 / 6%);
+  --shadow-pop: 0 12px 36px rgb(34 54 93 / 12%);
 }
 
 * {
@@ -22,7 +39,7 @@
 body {
   min-width: 320px;
   margin: 0;
-  padding-bottom: 32px;
+  padding-bottom: 28px;
 }
 
 button,
@@ -39,9 +56,9 @@ button {
 main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
   width: min(920px, calc(100% - 32px));
-  margin: 16px auto 24px;
+  margin: 12px auto 16px;
   align-items: start;
 }
 
@@ -52,28 +69,28 @@ main {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
-  padding: 8px 16px;
+  gap: 10px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--line);
   background: white;
-  box-shadow: 0 4px 12px rgb(34 54 93 / 4%);
+  box-shadow: 0 2px 8px rgb(34 54 93 / 4%);
 }
 
 .toolbar-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .toolbar-button {
   display: inline-flex;
-  width: 38px;
-  height: 38px;
+  width: var(--control-h);
+  height: var(--control-h);
   align-items: center;
   justify-content: center;
-  padding: 7px;
+  padding: 6px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   transition: background .15s ease, border-color .15s ease;
 }
@@ -94,28 +111,28 @@ main {
 }
 
 .toolbar-button img {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 
 .editor {
   min-width: 0;
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: white;
-  box-shadow: 0 8px 26px rgb(34 54 93 / 6%);
+  box-shadow: var(--shadow-soft);
 }
 
 .settings-dialog {
   width: min(440px, calc(100% - 32px));
-  padding: 24px;
+  padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: inherit;
   background: white;
-  box-shadow: 0 16px 48px rgb(34 54 93 / 16%);
+  box-shadow: var(--shadow-pop);
 }
 
 .settings-dialog::backdrop {
@@ -124,12 +141,12 @@ main {
 
 .settings-dialog form {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .settings-profile-fields {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .settings-dialog h2 {
@@ -139,7 +156,7 @@ main {
 .settings-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 
 h2,
@@ -150,31 +167,31 @@ p {
 }
 
 h2 {
-  margin-bottom: 18px;
-  font-size: 1.25rem;
+  margin-bottom: 12px;
+  font-size: 1.15rem;
 }
 
 h3 {
-  margin-bottom: 14px;
-  font-size: 1.05rem;
+  margin-bottom: 10px;
+  font-size: 1rem;
 }
 
 h4 {
-  margin-bottom: 12px;
-  font-size: .98rem;
+  margin-bottom: 8px;
+  font-size: .92rem;
 }
 
 .metadata {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding-bottom: 22px;
+  gap: 12px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 
 .field {
   display: grid;
-  gap: 7px;
+  gap: 5px;
 }
 
 .field-full {
@@ -183,12 +200,12 @@ h4 {
 
 label,
 .field-label {
-  font-size: .9rem;
+  font-size: var(--text-sm);
   font-weight: 650;
 }
 
 .workbook-title-label {
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 input,
@@ -196,9 +213,9 @@ textarea,
 select {
   width: 100%;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid #cbd4e2;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: inherit;
   background: white;
 }
@@ -213,7 +230,7 @@ button:focus-visible {
 }
 
 textarea {
-  min-height: 84px;
+  min-height: 60px;
   resize: vertical;
 }
 
@@ -223,11 +240,11 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .assignments-heading {
-  margin: 22px 0 14px;
+  margin: 16px 0 10px;
 }
 
 .assignments-heading h3,
@@ -240,20 +257,20 @@ textarea {
 .assignment-sections,
 .block-list {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .assignment-card {
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: #fbfcfe;
 }
 
 .assignment-heading {
   position: relative;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .assignment-heading .remove-block-button {
@@ -272,7 +289,7 @@ textarea {
 }
 
 .sender-name {
-  font-size: .9rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -280,27 +297,27 @@ textarea {
 .verification-section {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-  padding: 18px;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: #fbfcfe;
 }
 
 .rating-picker {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .rating-picker button {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: white;
-  font-size: 1.1rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -325,9 +342,9 @@ textarea {
 }
 
 .teacher-comment {
-  padding: 14px;
-  border: 1px solid #e3e8f0;
-  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
   background: white;
 }
 
@@ -339,16 +356,16 @@ textarea {
 }
 
 .button.add-comment-button {
-  width: 28px;
-  min-height: 28px;
-  height: 28px;
-  padding: 4px;
-  border-radius: 4px;
+  width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .add-comment-button img {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .teacher-comment textarea:read-only {
@@ -368,32 +385,32 @@ textarea {
 .section-heading {
   justify-content: center;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .add-block-tools {
   display: flex;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .add-block-button {
   display: inline-flex;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 1px solid #cbd4e2;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--blue);
   background: white;
-  box-shadow: 0 2px 5px rgb(34 54 93 / 10%);
+  box-shadow: 0 1px 3px rgb(34 54 93 / 10%);
 }
 
 .add-block-button::before {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   background-color: currentColor;
   content: "";
   mask-position: center;
@@ -422,20 +439,20 @@ textarea {
 .add-block-button:hover {
   border-color: var(--blue);
   background: #f1f5ff;
-  box-shadow: 0 4px 9px rgb(34 54 93 / 16%);
+  box-shadow: 0 2px 6px rgb(34 54 93 / 14%);
 }
 
 .content-block {
-  padding: 12px;
-  border: 1px solid #e2e7ef;
-  border-radius: 9px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
   background: #fbfcff;
 }
 
 .content-block-text {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
 .content-block-text textarea {
@@ -446,11 +463,11 @@ textarea {
 .content-block-squared {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   justify-self: center;
   width: fit-content;
   max-width: 100%;
-  padding: 8px;
+  padding: 6px;
 }
 
 .content-block-squared-actions {
@@ -458,7 +475,7 @@ textarea {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .content-block-squared-remove {
@@ -472,15 +489,15 @@ textarea {
   justify-self: center;
   width: fit-content;
   max-width: 100%;
-  gap: 8px;
+  gap: 6px;
 }
 
 .content-block-image-preview {
   flex: 0 1 auto;
   width: auto;
   max-width: 100%;
-  max-height: 280px;
-  border-radius: 6px;
+  max-height: 260px;
+  border-radius: var(--radius-sm);
   object-fit: contain;
   object-position: center;
 }
@@ -494,13 +511,13 @@ textarea {
 
 .button {
   display: inline-flex;
-  min-height: 38px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-weight: 650;
   transition: background .15s ease, border-color .15s ease;
 }
@@ -515,17 +532,17 @@ textarea {
 }
 
 .assignment-action-button {
-  width: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  height: 28px;
-  padding: 4px;
-  border-radius: 4px;
+  width: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .assignment-action-button img {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .add-assignment-button {
@@ -560,12 +577,12 @@ textarea {
 }
 
 .remove-block-button {
-  width: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  height: 24px;
+  width: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   line-height: 1;
 }
 
@@ -575,12 +592,12 @@ textarea {
 }
 
 .copy-grid-button {
-  width: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  height: 24px;
+  width: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   line-height: 1;
 }
 
@@ -602,14 +619,14 @@ textarea {
   z-index: 10;
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 26px;
   margin: 0;
-  padding: 4px 24px;
+  padding: 3px 16px;
   border-top: 1px solid var(--line);
   background: white;
-  box-shadow: 0 -4px 12px rgb(34 54 93 / 6%);
+  box-shadow: 0 -2px 8px rgb(34 54 93 / 5%);
   color: var(--muted);
-  font-size: .7rem;
+  font-size: .68rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -625,11 +642,11 @@ textarea {
 @media (max-width: 560px) {
   main {
     width: min(520px, calc(100% - 16px));
-    margin-top: 12px;
+    margin-top: 8px;
   }
 
   .toolbar {
-    padding: 6px 12px;
+    padding: 4px 8px;
   }
 
   .status {
@@ -638,7 +655,7 @@ textarea {
   }
 
   .editor {
-    padding: 16px;
+    padding: 10px;
   }
 
   .metadata,
