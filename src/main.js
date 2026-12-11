@@ -271,12 +271,12 @@ async function importTeacherCertificate() {
 
   if (isDirty()) {
     if (!(await saveWorkbook())) {
-      showStatus("Հավաստագիրը չներմուծվեց․ նախ պահպանիր բաց տետրը։", "error");
+      showStatus("Հավաստագիրը չներմուծվեց․ նախ պահպանիր բաց տետրակը։", "error");
       return;
     }
     if (isDirty()) {
       showStatus(
-        "Հավաստագիրը չներմուծվեց․ տետրում դեռ չպահպանված փոփոխություններ կան։",
+        "Հավաստագիրը չներմուծվեց․ տետրակում դեռ չպահպանված փոփոխություններ կան։",
         "error"
       );
       return;
@@ -351,7 +351,7 @@ async function checkForUpdates() {
 
     if (isDirty()) {
       showStatus(
-        `Հասանելի է ${version} տարբերակը․ նախ պահպանիր տետրը, ապա վերագործարկիր ծրագիրը։`,
+        `Հասանելի է ${version} տարբերակը․ նախ պահպանիր տետրակը, ապա վերագործարկիր ծրագիրը։`,
         "error"
       );
       return;
@@ -364,7 +364,7 @@ async function checkForUpdates() {
     if (!confirmed) return;
 
     if (isDirty()) {
-      showStatus("Թարմացումից առաջ պահպանիր տետրի փոփոխությունները։", "error");
+      showStatus("Թարմացումից առաջ պահպանիր տետրակի փոփոխությունները։", "error");
       return;
     }
 
@@ -403,7 +403,7 @@ async function createWorkbook() {
   if (userMode !== USER_MODES.TEACHER) return;
 
   try {
-    if (!(await confirmDiscardChanges("Ստեղծե՞լ նոր դատարկ տետր։"))) return;
+    if (!(await confirmDiscardChanges("Ստեղծե՞լ նոր դատարկ տետրակ։"))) return;
 
     documentGeneration += 1;
     workbookOpen = true;
@@ -421,9 +421,9 @@ async function createWorkbook() {
     markWorkbookSaved();
     applyUserMode();
     await syncNativeMenuMode();
-    showStatus("Ստեղծվեց նոր դատարկ տետր։", "success");
+    showStatus("Ստեղծվեց նոր դատարկ տետրակ։", "success");
   } catch (error) {
-    showStatus(`Չհաջողվեց ստեղծել նոր տետրը։ ${error.message}`, "error");
+    showStatus(`Չհաջողվեց ստեղծել նոր տետրակը։ ${error.message}`, "error");
   }
 }
 
@@ -476,17 +476,17 @@ function buildWorkbookFileName(documentData) {
 async function saveWorkbook({ saveAs = false } = {}) {
   if (!workbookOpen) {
     showStatus(
-      userMode === USER_MODES.TEACHER ? "Նախ ստեղծիր կամ բացիր տետր։" : "Նախ բացիր տետրը։",
+      userMode === USER_MODES.TEACHER ? "Նախ ստեղծիր կամ բացիր տետրակ։" : "Նախ բացիր տետրակը։",
       "error"
     );
     return false;
   }
   if (userMode === USER_MODES.STUDENT && workbookVerified) {
-    showStatus("Ստուգված տետրը միայն դիտման համար է։", "error");
+    showStatus("Ստուգված տետրակը միայն դիտման համար է։", "error");
     return false;
   }
   if (userMode === USER_MODES.STUDENT && !hasLoadedWorkbook) {
-    showStatus("Պահպանելու համար նախ բացիր ուսուցչի տետրը։", "error");
+    showStatus("Պահպանելու համար նախ բացիր ուսուցչի տետրակը։", "error");
     return false;
   }
   if (saveInProgress) {
@@ -534,9 +534,9 @@ async function saveWorkbook({ saveAs = false } = {}) {
     let path = saveAs ? null : currentWorkbookPath;
     if (!path) {
       path = await window.__TAURI__.dialog.save({
-        title: "Պահպանել տետրը",
+        title: "Պահպանել տետրակը",
         defaultPath: buildWorkbookFileName(documentData),
-        filters: [{ name: "PDW տետր (ZIP)", extensions: ["pdw"] }]
+        filters: [{ name: "PDW տետրակ (ZIP)", extensions: ["pdw"] }]
       });
       if (!path) return false;
     }
@@ -556,15 +556,15 @@ async function saveWorkbook({ saveAs = false } = {}) {
     }
     await syncNativeMenuMode();
     if (!documentUnchanged) {
-      showStatus("Տետրը պահպանվեց, բայց պահպանման ընթացքում ընթացիկ տետրը փոխվեց։", "error");
+      showStatus("Տետրակը պահպանվեց, բայց պահպանման ընթացքում ընթացիկ տետրակը փոխվեց։", "error");
     } else if (isDirty()) {
-      showStatus("Տետրը պահպանվեց, բայց պահպանման ընթացքում նոր փոփոխություններ կան։", "error");
+      showStatus("Տետրակը պահպանվեց, բայց պահպանման ընթացքում նոր փոփոխություններ կան։", "error");
     } else {
-      showStatus("Տետրը պահպանվեց PDW ֆայլով։", "success");
+      showStatus("Տետրակը պահպանվեց PDW ֆայլով։", "success");
     }
     return true;
   } catch (error) {
-    showStatus(`Չհաջողվեց պահպանել տետրը։ ${error.message}`, "error");
+    showStatus(`Չհաջողվեց պահպանել տետրակը։ ${error.message}`, "error");
     return false;
   } finally {
     saveInProgress = false;
@@ -589,7 +589,7 @@ async function listenForSaveAsMenu() {
 }
 
 async function openWorkbookFromPath(path) {
-  if (!(await confirmDiscardChanges("Բացե՞լ ընտրված տետրը։"))) return;
+  if (!(await confirmDiscardChanges("Բացե՞լ ընտրված տետրակը։"))) return;
   const documentData = await window.__TAURI__.core.invoke("open_workbook", { path });
   loadWorkbookDocument(documentData);
   currentWorkbookPath = isOwnWorkbook(documentData) ? path : null;
@@ -597,7 +597,7 @@ async function openWorkbookFromPath(path) {
 }
 
 // Ֆայլը կարելի է պահել նույն տեղում միայն, եթե այն ստեղծել է ընթացիկ օգտվողը։
-// Ուրիշի ֆայլը (օր․ ուսուցչի տետրը սովորողի համար կամ սովորողի լուծումը ուսուցչի համար)
+// Ուրիշի ֆայլը (օր․ ուսուցչի տետրակը սովորողի համար կամ սովորողի լուծումը ուսուցչի համար)
 // միշտ պահվում է որպես նոր ֆայլ, որպեսզի օրիգինալը չվերագրվի։
 function normalizeEmail(email) {
   return email.trim().toLowerCase();
@@ -615,16 +615,16 @@ function isOwnWorkbook(documentData) {
 async function openWorkbook() {
   try {
     const path = await window.__TAURI__.dialog.open({
-      title: "Բացել տետրը",
+      title: "Բացել տետրակը",
       multiple: false,
       directory: false,
-      filters: [{ name: "PDW տետր (ZIP)", extensions: ["pdw"] }]
+      filters: [{ name: "PDW տետրակ (ZIP)", extensions: ["pdw"] }]
     });
     if (!path) return;
 
     await openWorkbookFromPath(path);
   } catch (error) {
-    showStatus(`Չհաջողվեց բացել տետրը։ ${error.message}`, "error");
+    showStatus(`Չհաջողվեց բացել տետրակը։ ${error.message}`, "error");
   }
 }
 
@@ -643,11 +643,11 @@ function processPendingWorkbookFiles() {
       try {
         await openWorkbookFromPath(path);
       } catch (error) {
-        showStatus(`Չհաջողվեց բացել ստացված տետրը։ ${error.message}`, "error");
+        showStatus(`Չհաջողվեց բացել ստացված տետրակը։ ${error.message}`, "error");
       }
     }
   }).catch(error => {
-    showStatus(`Չհաջողվեց ստանալ բացվող տետրի ուղին։ ${error.message}`, "error");
+    showStatus(`Չհաջողվեց ստանալ բացվող տետրակի ուղին։ ${error.message}`, "error");
   });
   return pendingWorkbookProcessing;
 }
@@ -1035,7 +1035,7 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
   updateAssignmentNumbers();
 }
 
-function clearOutput(message = "Փոփոխություններ կան․ տետրը պահպանելու համար ընտրիր «Պահպանել»։") {
+function clearOutput(message = "Փոփոխություններ կան․ տետրակը պահպանելու համար ընտրիր «Պահպանել»։") {
   scheduleToolbarSync();
   showStatus(message);
 }
@@ -1090,10 +1090,10 @@ function createDocument() {
 
 function validateWorkbookDocument(documentData) {
   if (!documentData || typeof documentData !== "object" || Array.isArray(documentData)) {
-    throw new Error("Տետրի տվյալները սխալ ձևաչափ ունեն։");
+    throw new Error("Տետրակի տվյալները սխալ ձևաչափ ունեն։");
   }
   if (documentData.formatVersion !== 2) {
-    throw new Error("Տետրի ZIP ձևաչափի տարբերակը չի աջակցվում։");
+    throw new Error("Տետրակի ZIP ձևաչափի տարբերակը չի աջակցվում։");
   }
   if (
     typeof documentData.title !== "string" ||
@@ -1120,10 +1120,10 @@ function validateWorkbookDocument(documentData) {
     )) ||
     typeof documentData["created-at"] !== "string"
   ) {
-    throw new Error("Տետրի հիմնական տվյալները սխալ ձևաչափ ունեն։");
+    throw new Error("Տետրակի հիմնական տվյալները սխալ ձևաչափ ունեն։");
   }
   if (!Array.isArray(documentData.assignments)) {
-    throw new Error("Տետրում առաջադրանքների ցուցակ չկա։");
+    throw new Error("Տետրակում առաջադրանքների ցուցակ չկա։");
   }
   for (const assignment of documentData.assignments) {
     if (
@@ -1173,10 +1173,10 @@ function loadWorkbookDocument(documentData) {
   markWorkbookSaved();
   showStatus(
     workbookSolved && userMode === USER_MODES.TEACHER
-      ? "Լուծված տետրը բացվեց․ պայմաններն ու լուծումները read-only են, կարող ես ավելացնել մեկնաբանություններ և գնահատական։"
+      ? "Լուծված տետրակը բացվեց․ պայմաններն ու լուծումները read-only են, կարող ես ավելացնել մեկնաբանություններ և գնահատական։"
       : workbookSolved
-        ? "Գրախոսված տետրը բացվեց․ գնահատականն ու մեկնաբանությունները դիտման համար են։"
-        : "Կիսատ տետրը բացվեց։ Կարող ես շարունակել խմբագրումը։",
+        ? "Գրախոսված տետրակը բացվեց․ գնահատականն ու մեկնաբանությունները դիտման համար են։"
+        : "Կիսատ տետրակը բացվեց։ Կարող ես շարունակել խմբագրումը։",
     "success"
   );
 }

@@ -41,7 +41,7 @@ pub(crate) struct Verified {
 /// Դասատուի ընտրած ժպտիկները՝ ցածրից բարձր։ Միայն այս արժեքները թույլատրվում են։
 pub(crate) const RATING_EMOJIS: [&str; 5] = ["😟", "😐", "🙂", "😊", "🤩"];
 
-/// Ժպտիկ, որ ընտրվում է 1–20 գնահատականից ձևաչափ 1-ի տետրերը բացելիս։
+/// Ժպտիկ, որ ընտրվում է 1–20 գնահատականից ձևաչափ 1-ի տետրակները բացելիս։
 pub(crate) fn rating_emoji_from_grade(grade: u8) -> &'static str {
     match grade {
         0..=5 => RATING_EMOJIS[0],
@@ -52,7 +52,7 @@ pub(crate) fn rating_emoji_from_grade(grade: u8) -> &'static str {
     }
 }
 
-/// Ձևաչափ 1-ի տետրը (`verified.grade`) վերածում է ձևաչափ 2-ի (`verified.emoji`)։
+/// Ձևաչափ 1-ի տետրակը (`verified.grade`) վերածում է ձևաչափ 2-ի (`verified.emoji`)։
 /// Փոխակերպումից հետո տվյալները միշտ ունեն ընթացիկ ձևաչափը։
 pub(crate) fn migrate_legacy_workbook(value: &mut serde_json::Value) -> Result<(), String> {
     let Some(document) = value.as_object_mut() else {
@@ -70,7 +70,7 @@ pub(crate) fn migrate_legacy_workbook(value: &mut serde_json::Value) -> Result<(
             .get("grade")
             .and_then(serde_json::Value::as_u64)
             .filter(|grade| (1..=20).contains(grade))
-            .ok_or_else(|| "Տետրի գնահատականը պետք է լինի 1-ից 20 միջակայքում։".to_string())?;
+            .ok_or_else(|| "Տետրակի գնահատականը պետք է լինի 1-ից 20 միջակայքում։".to_string())?;
         document.insert(
             "verified".to_string(),
             serde_json::json!({ "emoji": rating_emoji_from_grade(grade as u8) }),
@@ -127,20 +127,20 @@ pub(crate) enum GridEdge {
 
 pub(crate) fn validate_workbook(workbook: &Workbook, limits: &Limits) -> Result<(), String> {
     if workbook.format_version != CURRENT_FORMAT_VERSION {
-        return Err("Տետրի ZIP ձևաչափի տարբերակը չի աջակցվում։".to_string());
+        return Err("Տետրակի ZIP ձևաչափի տարբերակը չի աջակցվում։".to_string());
     }
     if !is_valid_date(&workbook.created_at) {
-        return Err("Տետրի ստեղծման ամսաթիվը սխալ ձևաչափ ունի։".to_string());
+        return Err("Տետրակի ստեղծման ամսաթիվը սխալ ձևաչափ ունի։".to_string());
     }
     if workbook.student.is_some() && !workbook.solved {
-        return Err("Սովորողի տվյալները թույլատրվում են միայն լուծված տետրում։".to_string());
+        return Err("Սովորողի տվյալները թույլատրվում են միայն լուծված տետրակում։".to_string());
     }
     if let Some(verified) = &workbook.verified {
         if !workbook.solved {
-            return Err("Գնահատականը թույլատրվում է միայն լուծված տետրում։".to_string());
+            return Err("Գնահատականը թույլատրվում է միայն լուծված տետրակում։".to_string());
         }
         if !RATING_EMOJIS.contains(&verified.emoji.as_str()) {
-            return Err("Տետրի ժպտիկով գնահատականը սխալ է։".to_string());
+            return Err("Տետրակի ժպտիկով գնահատականը սխալ է։".to_string());
         }
     }
 

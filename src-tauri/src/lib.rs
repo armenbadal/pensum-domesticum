@@ -29,7 +29,7 @@ impl PendingWorkbookPaths {
     fn enqueue(&self, paths: impl IntoIterator<Item = PathBuf>) -> Result<(), String> {
         self.0
             .lock()
-            .map_err(|error| format!("Չհաջողվեց հերթագրել բացվող տետրը։ {error}"))?
+            .map_err(|error| format!("Չհաջողվեց հերթագրել բացվող տետրակը։ {error}"))?
             .extend(paths);
         Ok(())
     }
@@ -362,7 +362,7 @@ fn build_app_menu<M: Manager<Wry>>(
             &exit_item,
         ]
     };
-    let workbook_menu = Submenu::with_items(manager, "Տետր", true, &items)?;
+    let workbook_menu = Submenu::with_items(manager, "Տետրակ", true, &items)?;
     let help_menu = Submenu::with_items(manager, "Հուշում", true, &[&about_item])?;
     Menu::with_items(manager, &[&workbook_menu, &help_menu])
 }
@@ -398,14 +398,14 @@ fn take_pending_workbook_paths(
     let mut pending = state
         .0
         .lock()
-        .map_err(|error| format!("Չհաջողվեց ստանալ բացվող տետրի ուղին։ {error}"))?;
+        .map_err(|error| format!("Չհաջողվեց ստանալ բացվող տետրակի ուղին։ {error}"))?;
     let paths = std::mem::take(&mut *pending);
     Ok(paths
         .into_iter()
         .filter_map(|path| match path.to_str() {
             Some(path) => Some(path.to_owned()),
             None => {
-                eprintln!("Տետրի ֆայլի ուղին չի կարող ներկայացվել որպես տեքստ՝ {path:?}");
+                eprintln!("Տետրակի ֆայլի ուղին չի կարող ներկայացվել որպես տեքստ՝ {path:?}");
                 None
             }
         })
@@ -434,7 +434,7 @@ pub fn run() {
                 match app.state::<PendingWorkbookPaths>().enqueue(paths) {
                     Ok(()) => {
                         if let Err(error) = app.emit("open-workbook-files", ()) {
-                            eprintln!("Չհաջողվեց փոխանցել բացվող տետրը։ {error}");
+                            eprintln!("Չհաջողվեց փոխանցել բացվող տետրակը։ {error}");
                         }
                     }
                     Err(error) => eprintln!("{error}"),
