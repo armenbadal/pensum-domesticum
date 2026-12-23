@@ -24,9 +24,52 @@
         <img src="./assets/icons/save-as.png" alt="" draggable="false">
       </button>
     </div>
+    <div class="toolbar-right">
+      <div class="toolbar-save-status" id="toolbar-save-status" role="status" hidden>
+        <span class="save-status-dot" aria-hidden="true"></span>
+        <span class="save-status-label" id="toolbar-save-status-label"></span>
+      </div>
+      <div class="toolbar-profile" id="toolbar-profile">
+        <span class="toolbar-profile-role" id="toolbar-profile-role"></span>
+        <span class="toolbar-profile-name" id="toolbar-profile-name" hidden></span>
+      </div>
+      <button class="toolbar-button" id="toolbar-settings" type="button" aria-label="Կարգավորումներ" title="Կարգավորումներ">
+        <img src="./assets/icons/settings.svg" alt="" draggable="false">
+      </button>
+    </div>
   </header>
   <main>
+    <section class="empty-state" id="empty-state" aria-labelledby="empty-state-title">
+      <div class="empty-state-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          <path d="M8 7h8M8 11h6" />
+        </svg>
+      </div>
+      <h2 id="empty-state-title">Բացիր կամ ստեղծիր տետրակ</h2>
+      <p class="empty-state-description" id="empty-state-description">
+        Բացիր ուսուցչի ուղարկած .pdw տետրակը, լրացրու առաջադրանքները և պահպանիր լուծումը։
+      </p>
+      <div class="empty-state-actions">
+        <button class="button button-primary empty-state-button" id="empty-open" type="button">
+          <img src="./assets/icons/open.png" alt="" draggable="false">
+          Բացել տետրակ
+        </button>
+        <button class="button button-secondary empty-state-button" id="empty-create" type="button" hidden>
+          <img src="./assets/icons/create.png" alt="" draggable="false">
+          Ստեղծել նոր տետրակ
+        </button>
+      </div>
+    </section>
     <form class="editor" id="workbook-form" hidden>
+      <div class="mode-banner" id="workbook-mode-banner" role="status" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="4" y="10" width="16" height="10" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+        <span id="workbook-mode-banner-text"></span>
+      </div>
       <div class="metadata">
         <div class="field field-full">
           <label class="workbook-title-label" for="workbook-title">Թեմա</label>
@@ -61,29 +104,37 @@
         </div>
       </section>
     </form>
-    <p class="status" id="status" aria-live="polite"></p>
+    <p class="status" id="status" aria-live="polite">
+      <span class="status-text" id="status-text"></span>
+      <button class="status-undo-button" id="status-undo" type="button" aria-label="Հետարկել վերջին ջնջումը" title="Հետարկել վերջին ջնջումը" hidden>Հետարկել</button>
+    </p>
   </main>
 
   <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
-    <form method="dialog">
+    <form id="settings-form" novalidate>
       <h2 id="settings-title">Կարգավորումներ</h2>
+      <p class="settings-profile-context" id="settings-profile-context"></p>
       <div class="settings-profile-fields" id="settings-profile-fields">
         <div class="field">
           <label id="profile-name-label" for="profile-name">Անուն և ազգանուն</label>
-          <input id="profile-name" name="profile-name" type="text" autocomplete="name" required>
+          <input id="profile-name" name="profile-name" type="text" autocomplete="name" required aria-describedby="profile-name-error">
+          <p class="field-error" id="profile-name-error" role="alert" hidden></p>
         </div>
         <div class="field" id="profile-class-field" hidden>
           <label for="profile-class">Դասարան</label>
-          <input id="profile-class" name="profile-class" type="text" autocomplete="off">
+          <input id="profile-class" name="profile-class" type="text" autocomplete="off" aria-describedby="profile-class-error">
+          <p class="field-error" id="profile-class-error" role="alert" hidden></p>
         </div>
         <div class="field">
           <label id="profile-email-label" for="profile-email">Էլ․ փոստ</label>
-          <input id="profile-email" name="profile-email" type="email" autocomplete="email" required>
+          <input id="profile-email" name="profile-email" type="email" autocomplete="email" required aria-describedby="profile-email-error">
+          <p class="field-error" id="profile-email-error" role="alert" hidden></p>
         </div>
       </div>
+      <p class="field-error settings-form-error" id="settings-form-error" role="alert" hidden></p>
       <div class="settings-actions">
-        <button class="button button-secondary" value="cancel" formnovalidate>Չեղարկել</button>
-        <button class="button button-primary" value="save">Պահպանել</button>
+        <button class="button button-secondary" id="settings-cancel" type="button">Չեղարկել</button>
+        <button class="button button-primary" type="submit">Պահպանել</button>
       </div>
     </form>
   </dialog>

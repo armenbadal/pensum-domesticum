@@ -1,13 +1,29 @@
 import "./components/math-grid/math-grid.js";
 
 const form = document.querySelector("#workbook-form");
+const workbookModeBanner = document.querySelector("#workbook-mode-banner");
+const workbookModeBannerText = document.querySelector("#workbook-mode-banner-text");
+const emptyState = document.querySelector("#empty-state");
+const emptyStateTitle = document.querySelector("#empty-state-title");
+const emptyStateDescription = document.querySelector("#empty-state-description");
+const emptyOpenButton = document.querySelector("#empty-open");
+const emptyCreateButton = document.querySelector("#empty-create");
 const assignmentList = document.querySelector("#assignment-list");
 const status = document.querySelector("#status");
+const statusText = document.querySelector("#status-text");
+const statusUndoButton = document.querySelector("#status-undo");
 const workbookDescriptionInput = document.querySelector("#workbook-description");
 const verificationSection = document.querySelector("#verification-section");
 const ratingPicker = document.querySelector("#rating-picker");
 const RATING_EMOJIS = Object.freeze(["😟", "😐", "🙂", "😊", "🤩"]);
 const settingsDialog = document.querySelector("#settings-dialog");
+const settingsForm = document.querySelector("#settings-form");
+const settingsProfileContext = document.querySelector("#settings-profile-context");
+const settingsCancelButton = document.querySelector("#settings-cancel");
+const settingsFormError = document.querySelector("#settings-form-error");
+const profileNameError = document.querySelector("#profile-name-error");
+const profileClassError = document.querySelector("#profile-class-error");
+const profileEmailError = document.querySelector("#profile-email-error");
 const aboutDialog = document.querySelector("#about-dialog");
 const aboutVersion = document.querySelector("#about-version");
 const profileNameLabel = document.querySelector("#profile-name-label");
@@ -23,6 +39,12 @@ const toolbarCreate = document.querySelector("#toolbar-create");
 const toolbarOpen = document.querySelector("#toolbar-open");
 const toolbarSave = document.querySelector("#toolbar-save");
 const toolbarSaveAs = document.querySelector("#toolbar-save-as");
+const toolbarSettings = document.querySelector("#toolbar-settings");
+const toolbarProfile = document.querySelector("#toolbar-profile");
+const toolbarProfileRole = document.querySelector("#toolbar-profile-role");
+const toolbarProfileName = document.querySelector("#toolbar-profile-name");
+const toolbarSaveStatus = document.querySelector("#toolbar-save-status");
+const toolbarSaveStatusLabel = document.querySelector("#toolbar-save-status-label");
 
 const USER_MODES = Object.freeze({
   TEACHER: "teacher",
@@ -33,10 +55,25 @@ const STUDENT_DETAILS_STORAGE_KEY = "pensum-student-details";
 const MAX_GRID_ROWS = 200;
 const MAX_GRID_COLUMNS = 200;
 
+let pendingUndo = null;
+
+function clearPendingUndo() {
+  pendingUndo = null;
+  statusUndoButton.hidden = true;
+}
+
 function showStatus(message, type = "") {
-  status.textContent = message;
+  clearPendingUndo();
+  statusText.textContent = message;
   status.className = type ? `status status-${type}` : "status";
 }
+
+statusUndoButton.addEventListener("click", () => {
+  const undo = pendingUndo;
+  if (!undo) return;
+  clearPendingUndo();
+  undo();
+});
 
 function serializeDocument(documentData) {
   const serializable = { ...documentData };
@@ -57,6 +94,31 @@ function markWorkbookSaved() {
   syncToolbar();
 }
 
+function updateSaveStatus(dirty, canSaveWorkbook) {
+  toolbarSaveStatus.hidden = !workbookOpen;
+  if (!workbookOpen) return;
+
+  let state;
+  let label;
+  if (saveInProgress) {
+    state = "is-saving";
+    label = "Պահպանվում է…";
+  } else if (dirty) {
+    state = "is-dirty";
+    label = "Չպահպանված";
+  } else if (canSaveWorkbook && !currentWorkbookPath) {
+    state = "is-neutral";
+    label = "Դեռ չի պահպանվել";
+  } else {
+    state = "is-saved";
+    label = "Պահպանված է";
+  }
+  toolbarSaveStatus.classList.remove("is-dirty", "is-saved", "is-neutral", "is-saving");
+  toolbarSaveStatus.classList.add(state);
+  toolbarSaveStatusLabel.textContent = label;
+  toolbarSaveStatus.setAttribute("aria-label", `Տետրակի կարգավիճակ՝ ${label}`);
+}
+
 function syncToolbar() {
   if (toolbarSyncTimer !== null) {
     clearTimeout(toolbarSyncTimer);
@@ -65,14 +127,16 @@ function syncToolbar() {
 
   const isTeacher = userMode === USER_MODES.TEACHER;
   const canSaveWorkbook = isTeacher || !workbookVerified;
+  const dirty = isDirty();
   toolbarCreate.hidden = !isTeacher;
   toolbarCreate.disabled = saveInProgress;
   toolbarOpen.disabled = saveInProgress;
   toolbarSave.hidden = !canSaveWorkbook;
   toolbarSave.disabled =
-    !canSaveWorkbook || !workbookOpen || saveInProgress || !isDirty();
+    !canSaveWorkbook || !workbookOpen || saveInProgress || !dirty;
   toolbarSaveAs.hidden = !canSaveWorkbook;
   toolbarSaveAs.disabled = !canSaveWorkbook || !workbookOpen || saveInProgress;
+  updateSaveStatus(dirty, canSaveWorkbook);
 }
 
 function scheduleToolbarSync() {
@@ -129,10 +193,50 @@ let workbookStudent = null;
 let pendingWorkbookProcessing = Promise.resolve();
 let toolbarSyncTimer = null;
 
+function updateProfileDisplay() {
+  const isTeacher = userMode === USER_MODES.TEACHER;
+  const details = isTeacher ? teacherDetails : studentDetails;
+  const name = details.name.trim();
+  const roleLabel = isTeacher ? "Դասատու" : "Սովորող";
+  toolbarProfileRole.textContent = roleLabel;
+  toolbarProfileName.textContent = name;
+  toolbarProfileName.hidden = !name;
+  toolbarProfile.title = name ? `${roleLabel}՝ ${name}` : roleLabel;
+  emptyStateTitle.textContent = isTeacher ? "Բացիր կամ ստեղծիր տետրակ" : "Բացիր տետրակը";
+  emptyStateDescription.textContent = isTeacher
+    ? "Ստեղծիր նոր տետրակ կամ բացիր արդեն գոյություն ունեցող .pdw ֆայլը։"
+    : "Բացիր ուսուցչի ուղարկած .pdw տետրակը, լրացրու առաջադրանքները և պահպանիր լուծումը։";
+  emptyCreateButton.hidden = !isTeacher;
+}
+
+function updateWorkbookModeBanner() {
+  let tone = "";
+  let message = "";
+  if (!workbookOpen) {
+    workbookModeBanner.hidden = true;
+    return;
+  }
+  if (userMode === USER_MODES.STUDENT && workbookVerified) {
+    tone = "mode-banner-locked";
+    message = "Ստուգված տետրակ․ միայն դիտման համար։";
+  } else if (userMode === USER_MODES.TEACHER && workbookSolved) {
+    tone = "mode-banner-review";
+    message = "Լուծված տետրակ․ պայմաններն ու լուծումները միայն դիտման համար են։ Կարող ես ավելացնել մեկնաբանություններ և գնահատական։";
+  } else if (userMode === USER_MODES.STUDENT && hasLoadedWorkbook) {
+    tone = "mode-banner-info";
+    message = "Պայմանները միայն դիտման համար են։ Լրացրու լուծումները և պահպանիր տետրակը։";
+  }
+  workbookModeBanner.hidden = !message;
+  workbookModeBanner.className = tone ? `mode-banner ${tone}` : "mode-banner";
+  workbookModeBannerText.textContent = message;
+}
+
 function applyUserMode(assignments = collectAssignments()) {
   const isTeacher = userMode === USER_MODES.TEACHER;
   const canEditTeacherContent = isTeacher && !workbookSolved;
+  emptyState.hidden = workbookOpen;
   form.hidden = !workbookOpen;
+  updateWorkbookModeBanner();
   form.elements.title.readOnly = !canEditTeacherContent;
   workbookDescriptionInput.readOnly = !canEditTeacherContent;
   addAssignmentButton.hidden = !canEditTeacherContent;
@@ -140,6 +244,7 @@ function applyUserMode(assignments = collectAssignments()) {
   assignments.forEach(createAssignment);
   updateReviewControls();
   updateSenderInfo();
+  updateProfileDisplay();
   updateSettingsProfileFields();
   syncToolbar();
 }
@@ -175,9 +280,35 @@ ratingPicker.addEventListener("click", event => {
   clearOutput();
 });
 
+const SETTINGS_FIELDS = Object.freeze([
+  { input: profileNameInput, error: profileNameError },
+  { input: profileClassInput, error: profileClassError },
+  { input: profileEmailInput, error: profileEmailError }
+]);
+
+function setSettingsFieldError(input, errorElement, message) {
+  const hasError = Boolean(message);
+  errorElement.textContent = message;
+  errorElement.hidden = !hasError;
+  if (hasError) {
+    input.setAttribute("aria-invalid", "true");
+  } else {
+    input.removeAttribute("aria-invalid");
+  }
+}
+
+function clearSettingsErrors() {
+  for (const { input, error } of SETTINGS_FIELDS) {
+    setSettingsFieldError(input, error, "");
+  }
+  settingsFormError.textContent = "";
+  settingsFormError.hidden = true;
+}
+
 function updateSettingsProfileFields() {
   const isTeacher = userMode === USER_MODES.TEACHER;
   const details = isTeacher ? teacherDetails : studentDetails;
+  settingsProfileContext.textContent = isTeacher ? "Դասատուի պրոֆիլ" : "Սովորողի պրոֆիլ";
   profileNameLabel.textContent = "Անուն և ազգանուն";
   profileEmailLabel.textContent = "Էլ․ փոստ";
   profileNameInput.value = details.name;
@@ -185,6 +316,7 @@ function updateSettingsProfileFields() {
   profileClassField.hidden = isTeacher;
   profileClassInput.required = !isTeacher;
   profileClassInput.value = isTeacher ? "" : details.class;
+  clearSettingsErrors();
 }
 
 function openSettings() {
@@ -199,37 +331,49 @@ function getLocalDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-settingsDialog.addEventListener("close", () => {
-  if (settingsDialog.returnValue !== "save") return;
-
+function saveSettings() {
+  clearSettingsErrors();
   const isTeacher = userMode === USER_MODES.TEACHER;
-  const updatedClass = profileClassInput.value.trim();
-  const updatedDetails = {
-    name: profileNameInput.value.trim(),
-    email: profileEmailInput.value.trim(),
-    ...(isTeacher ? {} : { class: updatedClass })
-  };
-  if (
-    !updatedDetails.name ||
-    !updatedDetails.email ||
-    !profileEmailInput.checkValidity() ||
-    (!isTeacher && !updatedClass)
-  ) {
-    showStatus(
-      isTeacher
-        ? "Լրացրու դասատուի անունն ու վավեր էլ․ փոստը։"
-        : "Լրացրու սովորողի անունը, վավեր էլ․ փոստը և դասարանը։",
-      "error"
-    );
+  const name = profileNameInput.value.trim();
+  const email = profileEmailInput.value.trim();
+  const studentClass = profileClassInput.value.trim();
+  profileNameInput.value = name;
+  profileEmailInput.value = email;
+  if (!isTeacher) profileClassInput.value = studentClass;
+
+  let firstInvalidInput = null;
+  if (!name) {
+    setSettingsFieldError(profileNameInput, profileNameError, "Լրացրու անունն ու ազգանունը։");
+    firstInvalidInput ??= profileNameInput;
+  }
+  if (!isTeacher && !studentClass) {
+    setSettingsFieldError(profileClassInput, profileClassError, "Լրացրու դասարանը։");
+    firstInvalidInput ??= profileClassInput;
+  }
+  if (!email) {
+    setSettingsFieldError(profileEmailInput, profileEmailError, "Լրացրու էլ․ փոստը։");
+    firstInvalidInput ??= profileEmailInput;
+  } else if (!profileEmailInput.checkValidity()) {
+    setSettingsFieldError(profileEmailInput, profileEmailError, "Մուտքագրիր վավեր էլ․ փոստ։");
+    firstInvalidInput ??= profileEmailInput;
+  }
+  if (firstInvalidInput) {
+    firstInvalidInput.focus();
     return;
   }
 
+  const updatedDetails = {
+    name,
+    email,
+    ...(isTeacher ? {} : { class: studentClass })
+  };
   const previousEmail = isTeacher ? teacherDetails.email : studentDetails.email;
   const detailsStorageKey = isTeacher ? TEACHER_DETAILS_STORAGE_KEY : STUDENT_DETAILS_STORAGE_KEY;
   try {
     localStorage.setItem(detailsStorageKey, JSON.stringify(updatedDetails));
   } catch (error) {
-    showStatus(`Չհաջողվեց պահպանել կարգավորումները։ ${error.message}`, "error");
+    settingsFormError.textContent = `Չհաջողվեց պահպանել կարգավորումները։ ${error.message}`;
+    settingsFormError.hidden = false;
     return;
   }
 
@@ -242,9 +386,24 @@ settingsDialog.addEventListener("close", () => {
   if (normalizeEmail(updatedDetails.email) !== normalizeEmail(previousEmail)) {
     documentGeneration += 1;
     currentWorkbookPath = null;
+    syncToolbar();
   }
+  settingsDialog.close("save");
   showStatus("Կարգավորումները պահպանվեցին։");
+}
+
+settingsForm.addEventListener("submit", event => {
+  event.preventDefault();
+  saveSettings();
 });
+settingsCancelButton.addEventListener("click", () => settingsDialog.close("cancel"));
+for (const { input, error } of SETTINGS_FIELDS) {
+  input.addEventListener("input", () => {
+    setSettingsFieldError(input, error, "");
+    settingsFormError.textContent = "";
+    settingsFormError.hidden = true;
+  });
+}
 
 async function listenForSettingsMenu() {
   try {
@@ -405,6 +564,7 @@ async function createWorkbook() {
   try {
     if (!(await confirmDiscardChanges("Ստեղծե՞լ նոր դատարկ տետրակ։"))) return;
 
+    clearPendingUndo();
     documentGeneration += 1;
     workbookOpen = true;
     form.elements.title.value = "";
@@ -428,6 +588,7 @@ async function createWorkbook() {
 }
 
 function closeWorkbook() {
+  clearPendingUndo();
   documentGeneration += 1;
   workbookOpen = false;
   form.elements.title.value = "";
@@ -553,6 +714,7 @@ async function saveWorkbook({ saveAs = false } = {}) {
       workbookCreatedAt = documentData["created-at"];
       currentWorkbookPath = path;
       savedSnapshot = snapshotAtStart;
+      updateWorkbookModeBanner();
     }
     await syncNativeMenuMode();
     if (!documentUnchanged) {
@@ -593,6 +755,7 @@ async function openWorkbookFromPath(path) {
   const documentData = await window.__TAURI__.core.invoke("open_workbook", { path });
   loadWorkbookDocument(documentData);
   currentWorkbookPath = isOwnWorkbook(documentData) ? path : null;
+  syncToolbar();
   await syncNativeMenuMode();
 }
 
@@ -751,11 +914,18 @@ function createSquaredEditor(initialContent, editable = true) {
 function createContentBlock(type, imageUrl, initialContent = "", editable = true) {
   const block = document.createElement("div");
   block.className = "content-block";
+  block.classList.toggle("is-readonly", !editable);
   block.dataset.type = type;
 
   const removeButton = makeButton("", "button button-danger remove-block-button", () => {
+    const parent = block.parentNode;
+    const nextSibling = block.nextSibling;
     block.remove();
-    clearOutput();
+    clearOutputWithUndo("Բլոկը ջնջվեց։", () => {
+      const reference = nextSibling?.parentNode === parent ? nextSibling : null;
+      parent.insertBefore(block, reference);
+      clearOutput("Ջնջումը հետարկվեց։");
+    });
   });
   addButtonIcon(removeButton, "x");
   removeButton.hidden = !editable;
@@ -838,24 +1008,21 @@ function openImagePicker(blocks) {
     input.remove();
     if (!file) return;
     if (!["image/png", "image/jpeg"].includes(file.type)) {
-      status.textContent = "Ընտրիր PNG կամ JPEG պատկեր։";
-      status.className = "status status-error";
+      showStatus("Ընտրիր PNG կամ JPEG պատկեր։", "error");
       return;
     }
 
     const reader = new FileReader();
     reader.addEventListener("load", () => {
       if (typeof reader.result !== "string") {
-        status.textContent = "Չհաջողվեց կարդալ ընտրված պատկերը։";
-        status.className = "status status-error";
+        showStatus("Չհաջողվեց կարդալ ընտրված պատկերը։", "error");
         return;
       }
       blocks.append(createContentBlock("image", reader.result));
       clearOutput();
     });
     reader.addEventListener("error", () => {
-      status.textContent = "Չհաջողվեց կարդալ ընտրված պատկերը։";
-      status.className = "status status-error";
+      showStatus("Չհաջողվեց կարդալ ընտրված պատկերը։", "error");
     });
     reader.readAsDataURL(file);
   }, { once: true });
@@ -938,6 +1105,15 @@ function createTeacherComment(value, readOnly, assignmentNumber, onRemove) {
   return field;
 }
 
+function removeTeacherComment(commentField, assignmentNumber, sections) {
+  const addButton = createAddCommentButton(assignmentNumber, sections);
+  commentField.replaceWith(addButton);
+  clearOutputWithUndo("Մեկնաբանությունը ջնջվեց։", () => {
+    addButton.replaceWith(commentField);
+    clearOutput("Ջնջումը հետարկվեց։");
+  });
+}
+
 function createAddCommentButton(assignmentNumber, sections) {
   const button = makeButton("", "button button-secondary add-comment-button");
   const icon = document.createElement("img");
@@ -952,8 +1128,7 @@ function createAddCommentButton(assignmentNumber, sections) {
   button.title = "Մեկնաբանություն";
   button.addEventListener("click", () => {
     const commentField = createTeacherComment("", false, assignmentNumber, () => {
-      commentField.replaceWith(createAddCommentButton(assignmentNumber, sections));
-      clearOutput();
+      removeTeacherComment(commentField, assignmentNumber, sections);
     });
     button.replaceWith(commentField);
     commentField.querySelector("textarea").focus();
@@ -975,8 +1150,15 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
   const title = document.createElement("h4");
   title.className = "assignment-number";
   const removeButton = makeButton("", "button button-danger assignment-action-button remove-block-button", () => {
+    const nextSibling = card.nextSibling;
     card.remove();
     updateAssignmentNumbers();
+    clearOutputWithUndo("Առաջադրանքը ջնջվեց։", () => {
+      const reference = nextSibling?.parentNode === assignmentList ? nextSibling : addAssignmentButton;
+      assignmentList.insertBefore(card, reference);
+      updateAssignmentNumbers();
+      clearOutput("Ջնջումը հետարկվեց։");
+    });
   });
   addButtonIcon(removeButton, "x");
   removeButton.hidden = !canEditTeacherContent;
@@ -986,7 +1168,6 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
     title,
     removeButton
   );
-  removeButton.addEventListener("click", () => clearOutput());
 
   const sections = document.createElement("div");
   sections.className = "assignment-sections";
@@ -1021,8 +1202,7 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
         !isTeacher,
         assignmentNumber,
         () => {
-          commentField.replaceWith(createAddCommentButton(assignmentNumber, sections));
-          clearOutput();
+          removeTeacherComment(commentField, assignmentNumber, sections);
         }
       );
       sections.append(commentField);
@@ -1038,6 +1218,13 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
 function clearOutput(message = "Փոփոխություններ կան․ տետրակը պահպանելու համար ընտրիր «Պահպանել»։") {
   scheduleToolbarSync();
   showStatus(message);
+}
+
+function clearOutputWithUndo(message, undo) {
+  scheduleToolbarSync();
+  showStatus(message);
+  pendingUndo = undo;
+  statusUndoButton.hidden = false;
 }
 
 function collectBlocks(section) {
@@ -1152,6 +1339,7 @@ function validateWorkbookDocument(documentData) {
 
 function loadWorkbookDocument(documentData) {
   validateWorkbookDocument(documentData);
+  clearPendingUndo();
   documentGeneration += 1;
   workbookOpen = true;
   form.elements.title.value = documentData.title;
@@ -1173,7 +1361,7 @@ function loadWorkbookDocument(documentData) {
   markWorkbookSaved();
   showStatus(
     workbookSolved && userMode === USER_MODES.TEACHER
-      ? "Լուծված տետրակը բացվեց․ պայմաններն ու լուծումները read-only են, կարող ես ավելացնել մեկնաբանություններ և գնահատական։"
+      ? "Լուծված տետրակը բացվեց․ պայմաններն ու լուծումները միայն դիտման համար են, կարող ես ավելացնել մեկնաբանություններ և գնահատական։"
       : workbookSolved
         ? "Գրախոսված տետրակը բացվեց․ գնահատականն ու մեկնաբանությունները դիտման համար են։"
         : "Կիսատ տետրակը բացվեց։ Կարող ես շարունակել խմբագրումը։",
@@ -1199,6 +1387,9 @@ toolbarCreate.addEventListener("click", createWorkbook);
 toolbarOpen.addEventListener("click", openWorkbook);
 toolbarSave.addEventListener("click", () => saveWorkbook());
 toolbarSaveAs.addEventListener("click", () => saveWorkbook({ saveAs: true }));
+toolbarSettings.addEventListener("click", openSettings);
+emptyOpenButton.addEventListener("click", openWorkbook);
+emptyCreateButton.addEventListener("click", createWorkbook);
 
 async function initializeApp() {
   try {

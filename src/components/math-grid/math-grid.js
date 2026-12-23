@@ -152,7 +152,9 @@ class MathGrid extends HTMLElement {
         }
 
         .grid input:disabled {
-          background: #eee;
+          color: #5a667a;
+          background: #eef1f6;
+          cursor: default;
         }
 
         .grid input.selected-cell {
