@@ -97,10 +97,10 @@ fn read_workbook_archive_file(file: File, limits: Limits) -> Result<Value, Strin
         .metadata()
         .map_err(|error| format!("Չհաջողվեց ստանալ ֆայլի տվյալները։ {error}"))?;
     if !metadata.is_file() {
-        return Err("Տետրի ուղին ֆայլ չէ։".to_string());
+        return Err("Տետրակի ուղին ֆայլ չէ։".to_string());
     }
     if metadata.len() > limits.archive_bytes {
-        return Err("Տետրի ֆայլը գերազանցում է թույլատրելի սահմանը։".to_string());
+        return Err("Տետրակի ֆայլը գերազանցում է թույլատրելի սահմանը։".to_string());
     }
 
     let mut archive = zip::ZipArchive::new(file)
@@ -122,15 +122,15 @@ fn read_workbook_archive_file(file: File, limits: Limits) -> Result<Value, Strin
             .map_err(|error| format!("workbook.json-ը վավեր UTF-8 տեքստ չէ։ {error}"))?
     };
     let mut document: Value = serde_json::from_str(&workbook_json)
-        .map_err(|error| format!("workbook.json-ը վավեր տետրի JSON չէ։ {error}"))?;
+        .map_err(|error| format!("workbook.json-ը վավեր տետրակի JSON չէ։ {error}"))?;
     migrate_legacy_workbook(&mut document)?;
     let mut workbook: Workbook = serde_json::from_value(document)
-        .map_err(|error| format!("workbook.json-ը վավեր տետրի JSON չէ։ {error}"))?;
+        .map_err(|error| format!("workbook.json-ը վավեր տետրակի JSON չէ։ {error}"))?;
     validate_workbook(&workbook, &limits)?;
 
     restore_images(&mut workbook, &mut archive, &index, &limits, &mut budget)?;
     serde_json::to_value(workbook)
-        .map_err(|error| format!("Չհաջողվեց պատրաստել տետրի տվյալները։ {error}"))
+        .map_err(|error| format!("Չհաջողվեց պատրաստել տետրակի տվյալները։ {error}"))
 }
 
 fn inspect_archive(
@@ -383,7 +383,7 @@ fn write_archive_to<W: Write + Seek>(
         return Err(if json_writer.exceeded {
             "workbook.json-ի չափը գերազանցում է թույլատրելի սահմանը։".to_string()
         } else {
-            format!("Չհաջողվեց ձևավորել տետրի JSON-ը։ {error}")
+            format!("Չհաջողվեց ձևավորել տետրակի JSON-ը։ {error}")
         });
     }
     let json_bytes = json_writer.into_inner();
@@ -392,11 +392,11 @@ fn write_archive_to<W: Write + Seek>(
         .is_none_or(|total| total > limits.total_uncompressed_bytes)
     {
         return Err(
-            "Պահպանվող տետրի ապասեղմված չափը գերազանցում է թույլատրելի սահմանը։".to_string(),
+            "Պահպանվող տետրակի ապասեղմված չափը գերազանցում է թույլատրելի սահմանը։".to_string(),
         );
     }
     if 1 + image_count > limits.zip_entries {
-        return Err("Պահպանվող տետրում ֆայլերի քանակը գերազանցում է սահմանը։".to_string());
+        return Err("Պահպանվող տետրակում ֆայլերի քանակը գերազանցում է սահմանը։".to_string());
     }
 
     archive
@@ -413,13 +413,13 @@ fn write_archive_to<W: Write + Seek>(
 fn prepare_workbook(mut workbook: Value, limits: &Limits) -> Result<Workbook, String> {
     let document = workbook
         .as_object_mut()
-        .ok_or_else(|| "Տետրի տվյալները պետք է լինեն JSON օբյեկտ։".to_string())?;
+        .ok_or_else(|| "Տետրակի տվյալները պետք է լինեն JSON օբյեկտ։".to_string())?;
     document.insert(
         "formatVersion".to_string(),
         Value::from(CURRENT_FORMAT_VERSION),
     );
     let workbook: Workbook = serde_json::from_value(workbook)
-        .map_err(|error| format!("Տետրի տվյալները սխալ ձևաչափ ունեն։ {error}"))?;
+        .map_err(|error| format!("Տետրակի տվյալները սխալ ձևաչափ ունեն։ {error}"))?;
     validate_workbook(&workbook, limits)?;
     Ok(workbook)
 }
@@ -435,7 +435,7 @@ fn finalize_temporary_archive(
         .map_err(|error| format!("Չհաջողվեց ստուգել ZIP արխիվի չափը։ {error}"))?
         .len();
     if archive_size > limits.archive_bytes {
-        return Err("Պահպանվող տետրի ֆայլը գերազանցում է թույլատրելի սահմանը։".to_string());
+        return Err("Պահպանվող տետրակի ֆայլը գերազանցում է թույլատրելի սահմանը։".to_string());
     }
 
     temporary
@@ -498,7 +498,7 @@ fn zip_path(mut path: PathBuf) -> Result<PathBuf, String> {
             path.set_extension("pdw");
             Ok(path)
         }
-        Some(_) => Err("Տետրը պետք է պահպանվի .pdw ընդլայնմամբ։".to_string()),
+        Some(_) => Err("Տետրակը պետք է պահպանվի .pdw ընդլայնմամբ։".to_string()),
     }
 }
 
@@ -520,7 +520,8 @@ fn package_images<W: Write + Seek>(
                 };
                 if *image_count >= limits.images {
                     return Err(
-                        "Տետրում պատկերների քանակը գերազանցում է թույլատրելի սահմանը։".to_string(),
+                        "Տետրակում պատկերների քանակը գերազանցում է թույլատրելի սահմանը։"
+                            .to_string(),
                     );
                 }
 
@@ -532,12 +533,12 @@ fn package_images<W: Write + Seek>(
                 *total_image_bytes = total_image_bytes
                     .checked_add(bytes.len() as u64)
                     .ok_or_else(|| {
-                        "Տետրում պատկերների ընդհանուր չափը գերազանցում է թույլատրելի սահմանը։"
+                        "Տետրակում պատկերների ընդհանուր չափը գերազանցում է թույլատրելի սահմանը։"
                             .to_string()
                     })?;
                 if *total_image_bytes > limits.total_image_bytes {
                     return Err(
-                        "Տետրում պատկերների ընդհանուր չափը գերազանցում է թույլատրելի սահմանը։"
+                        "Տետրակում պատկերների ընդհանուր չափը գերազանցում է թույլատրելի սահմանը։"
                             .to_string(),
                     );
                 }

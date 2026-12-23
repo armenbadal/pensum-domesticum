@@ -63,8 +63,8 @@ class MathGrid extends HTMLElement {
           display: flex;
           max-width: 100%;
           align-items: center;
-          gap: 6px;
-          margin: 6px 0 0;
+          gap: 4px;
+          margin: 4px 0 0;
           overflow-x: auto;
         }
 
@@ -72,19 +72,19 @@ class MathGrid extends HTMLElement {
           display: flex;
           flex: 0 0 auto;
           flex-wrap: nowrap;
-          gap: 6px;
+          gap: 4px;
         }
 
         .dimension-controls button,
         .border-controls button {
           box-sizing: border-box;
           display: inline-grid;
-          width: 28px;
-          min-height: 28px;
-          height: 28px;
+          width: 24px;
+          min-height: 24px;
+          height: 24px;
           padding: 2px;
           border: 1px solid #c5cbd3;
-          border-radius: 6px;
+          border-radius: 4px;
           color: #3159c9;
           background: white;
           place-items: center;
@@ -107,13 +107,13 @@ class MathGrid extends HTMLElement {
         }
 
         .dimension-controls img {
-          width: 22px;
-          height: 22px;
+          width: 18px;
+          height: 18px;
         }
 
         .border-controls svg {
-          width: 22px;
-          height: 22px;
+          width: 18px;
+          height: 18px;
           fill: none;
           stroke: currentColor;
           stroke-linecap: square;
@@ -181,12 +181,12 @@ class MathGrid extends HTMLElement {
           display: flex;
           flex: 0 0 auto;
           flex-wrap: nowrap;
-          gap: 6px;
+          gap: 4px;
         }
 
         .message {
           min-height: 1.5em;
-          margin: 6px 0 0;
+          margin: 4px 0 0;
           color: #b3261e;
           font: 0.875rem/1.5 system-ui, sans-serif;
         }
