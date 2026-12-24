@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::limits::{CURRENT_FORMAT_VERSION, Limits};
@@ -101,6 +103,7 @@ pub(crate) enum ContentBlock {
     Text { content: String },
     Image { url: String },
     Squared { content: MathGridState },
+    Plane { content: PlaneState },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -110,6 +113,33 @@ pub(crate) struct MathGridState {
     pub(crate) columns: u32,
     pub(crate) cells: String,
     pub(crate) borders: Vec<GridBorder>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PlaneState {
+    pub(crate) version: u8,
+    pub(crate) origin: PlaneOrigin,
+    pub(crate) points: Vec<PlanePoint>,
+    pub(crate) segments: Vec<PlaneSegment>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct PlaneOrigin {
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PlanePoint {
+    pub(crate) label: String,
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct PlaneSegment {
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -146,8 +176,10 @@ pub(crate) fn validate_workbook(workbook: &Workbook, limits: &Limits) -> Result<
 
     for assignment in &workbook.assignments {
         for block in assignment.problem.iter().chain(&assignment.solution) {
-            if let ContentBlock::Squared { content } = block {
-                validate_math_grid(content, limits)?;
+            match block {
+                ContentBlock::Squared { content } => validate_math_grid(content, limits)?,
+                ContentBlock::Plane { content } => validate_plane(content, limits)?,
+                ContentBlock::Text { .. } | ContentBlock::Image { .. } => {}
             }
         }
     }
@@ -195,6 +227,72 @@ fn validate_math_grid(grid: &MathGridState, limits: &Limits) -> Result<(), Strin
     }
 
     Ok(())
+}
+
+fn validate_plane(plane: &PlaneState, limits: &Limits) -> Result<(), String> {
+    if plane.version != 2 {
+        return Err("Կոորդինատական հարթության տարբերակը չի աջակցվում։".to_string());
+    }
+    if !(0..=20).contains(&plane.origin.x) || !(0..=20).contains(&plane.origin.y) {
+        return Err("Կոորդինատական հարթության սկզբնակետի դիրքը սահմանից դուրս է։".to_string());
+    }
+    if plane.points.len() > limits.plane_points {
+        return Err("Կոորդինատական հարթության կետերի քանակը սահմանից դուրս է։".to_string());
+    }
+    if plane.segments.len() > limits.plane_segments {
+        return Err("Կոորդինատական հարթության հատվածների քանակը սահմանից դուրս է։".to_string());
+    }
+
+    let min_x = -plane.origin.x;
+    let max_x = 20 - plane.origin.x;
+    let min_y = -plane.origin.y;
+    let max_y = 20 - plane.origin.y;
+    let mut labels = HashSet::new();
+    let mut coordinates = HashSet::new();
+    for point in &plane.points {
+        if !is_valid_plane_label(&point.label) || !labels.insert(point.label.as_str()) {
+            return Err("Կոորդինատական հարթության կետի անվանումը սխալ է։".to_string());
+        }
+        if point.x < min_x || point.x > max_x || point.y < min_y || point.y > max_y {
+            return Err("Կոորդինատական հարթության կետը դուրս է տեսանելի տիրույթից։".to_string());
+        }
+        if !coordinates.insert((point.x, point.y)) {
+            return Err("Կոորդինատական հարթությունում կրկնվող կետ կա։".to_string());
+        }
+    }
+
+    let mut segment_keys = HashSet::new();
+    for segment in &plane.segments {
+        if !labels.contains(segment.from.as_str())
+            || !labels.contains(segment.to.as_str())
+            || segment.from == segment.to
+        {
+            return Err("Կոորդինատական հարթության հատվածը սխալ է։".to_string());
+        }
+        let key = if segment.from < segment.to {
+            (segment.from.as_str(), segment.to.as_str())
+        } else {
+            (segment.to.as_str(), segment.from.as_str())
+        };
+        if !segment_keys.insert(key) {
+            return Err("Կոորդինատական հարթությունում կրկնվող հատված կա։".to_string());
+        }
+    }
+
+    Ok(())
+}
+
+fn is_valid_plane_label(label: &str) -> bool {
+    let bytes = label.as_bytes();
+    if bytes.is_empty() || bytes.len() > 3 || !bytes[0].is_ascii_uppercase() {
+        return false;
+    }
+    match bytes.len() {
+        1 => true,
+        2 => (b'1'..=b'9').contains(&bytes[1]),
+        3 => (b'1'..=b'9').contains(&bytes[1]) && bytes[2].is_ascii_digit(),
+        _ => false,
+    }
 }
 
 fn is_allowed_grid_character(character: char) -> bool {

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="hy">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Կոորդինատական հարթություն</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #202124;
+        background: #f5f6f8;
+      }
+
+      body {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+      }
+
+      p {
+        line-height: 1.5;
+      }
+
+      .plane-wrap {
+        padding: 8px;
+        background: white;
+        border: 1px solid #d5d9df;
+        border-radius: 8px;
+      }
+
+      math-plane {
+        margin: 0 auto;
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      button {
+        padding: 8px 16px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      #result {
+        max-height: 18rem;
+        overflow: auto;
+        padding: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: white;
+        border: 1px solid #d5d9df;
+        border-radius: 8px;
+      }
+
+      #result:empty {
+        display: none;
+      }
+    </style>
+    <script type="module" src="./plane.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Կոորդինատական հարթություն</h1>
+      <p>
+        «Կետ» գործիքով ընտրիր ցանցի հանգույցները, իսկ «Հատված» գործիքով
+        հաջորդաբար նշիր երկու ծայրակետեր։ «Ընտրել» գործիքով կարող ես քաշել
+        կետը, տեղափոխել սլաքներով կամ ջնջել ընտրված տարրը։
+      </p>
+
+      <form id="plane-form">
+        <div class="plane-wrap">
+          <math-plane name="figure" aria-label="Երկրաչափական պատկեր"></math-plane>
+        </div>
+        <div class="actions">
+          <button type="submit">Ուղարկել</button>
+          <button type="reset">Մաքրել</button>
+        </div>
+      </form>
+
+      <h2>Ուղարկված տվյալներ</h2>
+      <pre id="result" aria-live="polite"></pre>
+    </main>
+
+    <script type="module">
+      const form = document.querySelector("#plane-form");
+      const result = document.querySelector("#result");
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const submitted = Object.fromEntries(new FormData(form));
+        submitted.figure = JSON.parse(submitted.figure);
+        result.textContent = JSON.stringify(submitted, null, 2);
+      });
+
+      form.addEventListener("reset", () => {
+        result.textContent = "";
+      });
+    </script>
+  </body>
+</html>

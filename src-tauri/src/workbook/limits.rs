@@ -9,6 +9,8 @@ pub(crate) struct Limits {
     pub(crate) total_uncompressed_bytes: u64,
     pub(crate) grid_rows: usize,
     pub(crate) grid_columns: usize,
+    pub(crate) plane_points: usize,
+    pub(crate) plane_segments: usize,
     pub(crate) image_pixels: u64,
 }
 
@@ -24,5 +26,7 @@ pub(crate) const DEFAULT_LIMITS: Limits = Limits {
     total_uncompressed_bytes: 50 * 1024 * 1024,
     grid_rows: 200,
     grid_columns: 200,
+    plane_points: 100,
+    plane_segments: 200,
     image_pixels: 50_000_000,
 };

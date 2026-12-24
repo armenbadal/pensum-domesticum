@@ -1422,6 +1422,142 @@ mod tests {
     }
 
     #[test]
+    fn plane_round_trips_in_archive() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lesson.pdw");
+        let mut workbook = minimal_workbook();
+        workbook["assignments"] = json!([{
+            "problem": [{
+                "type": "plane",
+                "content": {
+                    "version": 2,
+                    "origin": { "x": 5, "y": 8 },
+                    "points": [
+                        { "label": "A", "x": 0, "y": 0 },
+                        { "label": "B", "x": 10, "y": 10 }
+                    ],
+                    "segments": [{ "from": "A", "to": "B" }]
+                }
+            }],
+            "solution": []
+        }]);
+
+        write_workbook_archive(path.to_string_lossy().into_owned(), workbook).unwrap();
+
+        let opened = read_workbook_archive(path.to_string_lossy().into_owned()).unwrap();
+        let content = &opened["assignments"][0]["problem"][0]["content"];
+        assert_eq!(content["version"], 2);
+        assert_eq!(content["origin"]["x"], 5);
+        assert_eq!(content["origin"]["y"], 8);
+        assert_eq!(content["points"].as_array().unwrap().len(), 2);
+        assert_eq!(content["segments"][0]["from"], "A");
+        assert_eq!(content["segments"][0]["to"], "B");
+        assert!(content.get("size").is_none());
+    }
+
+    #[test]
+    fn rejects_invalid_plane_states() {
+        let parse_plane = |content: Value| -> Workbook {
+            serde_json::from_value(json!({
+                "formatVersion": 2,
+                "solved": false,
+                "title": "Դաս",
+                "description": "",
+                "teacher": {
+                    "name": "Ուսուցիչ",
+                    "email": "teacher@example.com"
+                },
+                "created-at": "2026-11-11",
+                "assignments": [{
+                    "problem": [{ "type": "plane", "content": content }],
+                    "solution": []
+                }]
+            }))
+            .unwrap()
+        };
+        let valid_plane = |points: Value, segments: Value| {
+            json!({
+                "version": 2,
+                "origin": { "x": 5, "y": 8 },
+                "points": points,
+                "segments": segments
+            })
+        };
+
+        let valid = parse_plane(valid_plane(
+            json!([{ "label": "A", "x": 0, "y": 0 }, { "label": "B", "x": 10, "y": 10 }]),
+            json!([{ "from": "A", "to": "B" }]),
+        ));
+        assert!(validate_workbook(&valid, &DEFAULT_LIMITS).is_ok());
+
+        let invalid_cases = [
+            json!({
+                "version": 1,
+                "origin": { "x": 10, "y": 10 },
+                "points": [],
+                "segments": []
+            }),
+            json!({
+                "version": 2,
+                "origin": { "x": 21, "y": 10 },
+                "points": [],
+                "segments": []
+            }),
+            json!({
+                "version": 2,
+                "origin": { "x": 10, "y": -1 },
+                "points": [],
+                "segments": []
+            }),
+            valid_plane(json!([{ "label": "A", "x": -6, "y": 0 }]), json!([])),
+            valid_plane(
+                json!([{ "label": "A", "x": 0, "y": 0 }, { "label": "A", "x": 1, "y": 1 }]),
+                json!([]),
+            ),
+            valid_plane(
+                json!([{ "label": "A", "x": 0, "y": 0 }, { "label": "B", "x": 0, "y": 0 }]),
+                json!([]),
+            ),
+            valid_plane(json!([{ "label": "A0", "x": 0, "y": 0 }]), json!([])),
+            valid_plane(
+                json!([{ "label": "A", "x": 0, "y": 0 }]),
+                json!([{ "from": "A", "to": "B" }]),
+            ),
+            valid_plane(
+                json!([{ "label": "A", "x": 0, "y": 0 }]),
+                json!([{ "from": "A", "to": "A" }]),
+            ),
+            valid_plane(
+                json!([{ "label": "A", "x": 0, "y": 0 }, { "label": "B", "x": 1, "y": 1 }]),
+                json!([{ "from": "A", "to": "B" }, { "from": "B", "to": "A" }]),
+            ),
+            valid_plane(
+                Value::Array(
+                    (0..101)
+                        .map(|_| json!({ "label": "A", "x": 0, "y": 0 }))
+                        .collect(),
+                ),
+                json!([]),
+            ),
+            valid_plane(
+                json!([]),
+                Value::Array(
+                    (0..201)
+                        .map(|_| json!({ "from": "A", "to": "B" }))
+                        .collect(),
+                ),
+            ),
+        ];
+        for content in invalid_cases {
+            let workbook = parse_plane(content);
+            assert!(
+                validate_workbook(&workbook, &DEFAULT_LIMITS).is_err(),
+                "invalid plane state was accepted"
+            );
+        }
+    }
+
+    #[test]
     fn legacy_grade_is_migrated_to_emoji_on_open() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("lesson.pdw");

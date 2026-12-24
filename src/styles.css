@@ -664,6 +664,11 @@ textarea[aria-invalid="true"] {
   -webkit-mask-image: url("./assets/icons/grid-3x3.svg");
 }
 
+.add-block-button-plane::before {
+  mask-image: url("./assets/icons/plane.svg");
+  -webkit-mask-image: url("./assets/icons/plane.svg");
+}
+
 .add-block-button:hover {
   border-color: var(--blue);
   background: #f1f5ff;
@@ -693,7 +698,8 @@ textarea[aria-invalid="true"] {
   font-weight: 400;
 }
 
-.content-block-squared {
+.content-block-squared,
+.content-block-plane {
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -703,7 +709,7 @@ textarea[aria-invalid="true"] {
   padding: 6px;
 }
 
-.content-block-squared-actions {
+.content-block-actions {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
@@ -711,7 +717,7 @@ textarea[aria-invalid="true"] {
   gap: 4px;
 }
 
-.content-block-squared-remove {
+.content-block-actions-remove {
   position: static;
   flex: 0 0 24px;
 }
@@ -738,6 +744,12 @@ textarea[aria-invalid="true"] {
 .grid-scroll {
   min-width: 0;
   flex: 1 1 auto;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.plane-scroll {
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
 }

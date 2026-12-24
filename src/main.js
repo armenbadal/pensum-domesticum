@@ -1,4 +1,5 @@
 import "./components/math-grid/math-grid.js";
+import "./components/plane/plane.js";
 
 const form = document.querySelector("#workbook-form");
 const workbookModeBanner = document.querySelector("#workbook-mode-banner");
@@ -54,6 +55,10 @@ const TEACHER_DETAILS_STORAGE_KEY = "pensum-author-details";
 const STUDENT_DETAILS_STORAGE_KEY = "pensum-student-details";
 const MAX_GRID_ROWS = 200;
 const MAX_GRID_COLUMNS = 200;
+const PLANE_GRID_SPAN = 20;
+const MAX_PLANE_POINTS = 100;
+const MAX_PLANE_SEGMENTS = 200;
+const PLANE_LABEL_PATTERN = /^[A-Z](?:[1-9][0-9]?)?$/;
 
 let pendingUndo = null;
 
@@ -897,6 +902,94 @@ function isValidSquaredContent(content) {
       ["bottom", "left"].includes(border.edge));
 }
 
+function isValidPlaneContent(content) {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return false;
+  if (
+    content.version !== 2 ||
+    !content.origin ||
+    typeof content.origin !== "object" ||
+    Array.isArray(content.origin) ||
+    !Number.isInteger(content.origin.x) ||
+    content.origin.x < 0 ||
+    content.origin.x > PLANE_GRID_SPAN ||
+    !Number.isInteger(content.origin.y) ||
+    content.origin.y < 0 ||
+    content.origin.y > PLANE_GRID_SPAN ||
+    !Array.isArray(content.points) ||
+    !Array.isArray(content.segments) ||
+    content.points.length > MAX_PLANE_POINTS ||
+    content.segments.length > MAX_PLANE_SEGMENTS
+  ) {
+    return false;
+  }
+
+  const minX = -content.origin.x;
+  const maxX = PLANE_GRID_SPAN - content.origin.x;
+  const minY = -content.origin.y;
+  const maxY = PLANE_GRID_SPAN - content.origin.y;
+  const labels = new Set();
+  const coordinates = new Set();
+  for (const point of content.points) {
+    if (!point || typeof point !== "object" || Array.isArray(point)) return false;
+    const { label, x, y } = point;
+    if (
+      typeof label !== "string" ||
+      !PLANE_LABEL_PATTERN.test(label) ||
+      labels.has(label) ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      x < minX ||
+      x > maxX ||
+      y < minY ||
+      y > maxY
+    ) {
+      return false;
+    }
+    const coordinateKey = `${x}:${y}`;
+    if (coordinates.has(coordinateKey)) return false;
+    labels.add(label);
+    coordinates.add(coordinateKey);
+  }
+
+  const segmentKeys = new Set();
+  return content.segments.every(segment => {
+    if (!segment || typeof segment !== "object" || Array.isArray(segment)) return false;
+    const { from, to } = segment;
+    if (
+      typeof from !== "string" ||
+      typeof to !== "string" ||
+      !labels.has(from) ||
+      !labels.has(to) ||
+      from === to
+    ) {
+      return false;
+    }
+    const segmentKey = from < to ? `${from}|${to}` : `${to}|${from}`;
+    if (segmentKeys.has(segmentKey)) return false;
+    segmentKeys.add(segmentKey);
+    return true;
+  });
+}
+
+const COPY_BLOCK_CONFIG = Object.freeze({
+  squared: {
+    selector: "math-grid",
+    isValid: isValidSquaredContent,
+    ariaLabel: "Պատճենել վանդակավոր դաշտը լուծման մեջ",
+    readError: "Չհաջողվեց կարդալ վանդակավոր դաշտը։",
+    invalidError: "Վանդակավոր դաշտի տվյալները վավեր չեն և չեն կարող պատճենվել։",
+    successMessage: "Վանդակավոր դաշտը պատճենվեց լուծման մեջ։",
+  },
+  plane: {
+    selector: "math-plane",
+    isValid: isValidPlaneContent,
+    ariaLabel: "Պատճենել կոորդինատական հարթությունը լուծման մեջ",
+    readError: "Չհաջողվեց կարդալ կոորդինատական հարթությունը։",
+    invalidError: "Կոորդինատական հարթության տվյալները վավեր չեն և չեն կարող պատճենվել։",
+    successMessage: "Կոորդինատական հարթությունը պատճենվեց լուծման մեջ։",
+  },
+});
+
 function createSquaredEditor(initialContent, editable = true) {
   const scroll = document.createElement("div");
   scroll.className = "grid-scroll";
@@ -908,6 +1001,20 @@ function createSquaredEditor(initialContent, editable = true) {
   }
   grid.addEventListener("input", () => clearOutput());
   scroll.append(grid);
+  return scroll;
+}
+
+function createPlaneEditor(initialContent, editable = true) {
+  const scroll = document.createElement("div");
+  scroll.className = "plane-scroll";
+  const plane = document.createElement("math-plane");
+  plane.setAttribute("aria-label", "Կոորդինատական հարթություն");
+  plane.toggleAttribute("disabled", !editable);
+  if (initialContent && typeof initialContent === "object" && !Array.isArray(initialContent)) {
+    plane.value = JSON.stringify(initialContent);
+  }
+  plane.addEventListener("input", () => clearOutput());
+  scroll.append(plane);
   return scroll;
 }
 
@@ -954,41 +1061,55 @@ function createContentBlock(type, imageUrl, initialContent = "", editable = true
     return block;
   }
 
+  if (type === "plane") {
+    block.classList.add("content-block-plane");
+    removeButton.classList.add("content-block-actions-remove");
+    const actions = document.createElement("div");
+    actions.className = "content-block-actions";
+    actions.hidden = !editable;
+    actions.append(removeButton);
+    block.append(createPlaneEditor(initialContent, editable), actions);
+    return block;
+  }
+
   block.classList.add("content-block-squared");
-  removeButton.classList.add("content-block-squared-remove");
+  removeButton.classList.add("content-block-actions-remove");
   const actions = document.createElement("div");
-  actions.className = "content-block-squared-actions";
+  actions.className = "content-block-actions";
   actions.hidden = !editable;
   actions.append(removeButton);
   block.append(createSquaredEditor(initialContent, editable), actions);
   return block;
 }
 
-function addGridCopyAction(problemBlock, solutionSection) {
-  const sourceGrid = problemBlock.querySelector("math-grid");
-  const actions = problemBlock.querySelector(".content-block-squared-actions");
-  if (!sourceGrid || !actions) return;
+function addBlockCopyAction(problemBlock, solutionSection) {
+  const type = problemBlock.dataset.type;
+  const config = COPY_BLOCK_CONFIG[type];
+  if (!config) return;
+  const sourceEditor = problemBlock.querySelector(config.selector);
+  const actions = problemBlock.querySelector(".content-block-actions");
+  if (!sourceEditor || !actions) return;
 
   const copyButton = makeButton("", "button button-secondary copy-grid-button", () => {
     let content;
     try {
-      content = JSON.parse(sourceGrid.value);
+      content = JSON.parse(sourceEditor.value);
     } catch (error) {
-      showStatus(`Չհաջողվեց կարդալ վանդակավոր դաշտը։ ${error.message}`, "error");
+      showStatus(`${config.readError} ${error.message}`, "error");
       return;
     }
-    if (!isValidSquaredContent(content)) {
-      showStatus("Վանդակավոր դաշտի տվյալները վավեր չեն և չեն կարող պատճենվել։", "error");
+    if (!config.isValid(content)) {
+      showStatus(config.invalidError, "error");
       return;
     }
 
-    const copiedBlock = createContentBlock("squared", undefined, content, true);
+    const copiedBlock = createContentBlock(type, undefined, content, true);
     solutionSection.querySelector(".block-list").append(copiedBlock);
-    clearOutput("Վանդակավոր դաշտը պատճենվեց լուծման մեջ։");
+    clearOutput(config.successMessage);
     copiedBlock.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
   addButtonIcon(copyButton, "copy");
-  copyButton.setAttribute("aria-label", "Պատճենել վանդակավոր դաշտը լուծման մեջ");
+  copyButton.setAttribute("aria-label", config.ariaLabel);
   copyButton.title = "Պատճենել լուծման մեջ";
   actions.hidden = false;
   actions.append(copyButton);
@@ -1050,6 +1171,8 @@ function createContentSection(name, title, initialBlocks = [], editable = true) 
       block = createContentBlock("text", undefined, savedBlock.content, editable);
     } else if (savedBlock.type === "image") {
       block = createContentBlock("image", savedBlock.url, "", editable);
+    } else if (savedBlock.type === "plane") {
+      block = createContentBlock("plane", undefined, savedBlock.content, editable);
     } else {
       block = createContentBlock("squared", undefined, savedBlock.content, editable);
     }
@@ -1066,6 +1189,10 @@ function createContentSection(name, title, initialBlocks = [], editable = true) 
     makeButton("", "add-block-button add-block-button-grid", () => {
       blocks.append(createContentBlock("squared"));
       clearOutput();
+    }),
+    makeButton("", "add-block-button add-block-button-plane", () => {
+      blocks.append(createContentBlock("plane"));
+      clearOutput();
     })
   );
   tools.children[0].setAttribute("aria-label", "Ավելացնել տեքստային բլոկ");
@@ -1074,6 +1201,8 @@ function createContentSection(name, title, initialBlocks = [], editable = true) 
   tools.children[1].title = "Պատկեր";
   tools.children[2].setAttribute("aria-label", "Ավելացնել վանդակավոր դաշտ");
   tools.children[2].title = "Վանդակավոր դաշտ";
+  tools.children[3].setAttribute("aria-label", "Ավելացնել կոորդինատական հարթություն");
+  tools.children[3].title = "Կոորդինատական հարթություն";
   tools.hidden = !editable;
   if (heading) section.append(heading);
   section.append(blocks, tools);
@@ -1189,9 +1318,11 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
     sections.append(solutionSection);
   }
   if (canEditStudentSolution && solutionSection) {
-    problemSection.querySelectorAll('.content-block[data-type="squared"]').forEach(block => {
-      addGridCopyAction(block, solutionSection);
-    });
+    problemSection
+      .querySelectorAll('.content-block[data-type="squared"], .content-block[data-type="plane"]')
+      .forEach(block => {
+        addBlockCopyAction(block, solutionSection);
+      });
   }
   if (workbookSolved) {
     const assignmentNumber = assignmentList.querySelectorAll(".assignment-card").length + 1;
@@ -1236,7 +1367,8 @@ function collectBlocks(section) {
     if (type === "image") {
       return { type, url: block.dataset.url };
     }
-    const content = JSON.parse(block.querySelector("math-grid").value);
+    const editor = block.querySelector(type === "plane" ? "math-plane" : "math-grid");
+    const content = JSON.parse(editor.value);
     return { type, content };
   });
 }
@@ -1331,6 +1463,7 @@ function validateWorkbookDocument(documentData) {
         if (block.type === "text" && typeof block.content === "string") continue;
         if (block.type === "image" && typeof block.url === "string" && block.url.startsWith("data:image/")) continue;
         if (block.type === "squared" && isValidSquaredContent(block.content)) continue;
+        if (block.type === "plane" && isValidPlaneContent(block.content)) continue;
         throw new Error("Բովանդակության բլոկի տեսակը կամ տվյալները չեն աջակցվում։");
       }
     }
