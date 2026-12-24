@@ -1,8 +1,19 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
 use super::limits::{CURRENT_FORMAT_VERSION, Limits};
+
+const MAX_TASKS_PER_ASSIGNMENT: usize = 100;
+const MAX_TASK_ID_LENGTH: usize = 64;
+const MAX_TASK_PROMPT_LENGTH: usize = 1000;
+const MAX_CHOICE_OPTIONS: usize = 20;
+const MIN_CHOICE_OPTIONS: usize = 2;
+const MAX_OPTION_TEXT_LENGTH: usize = 500;
+const MAX_TABLE_COLUMNS: usize = 20;
+const MAX_TABLE_ROWS: usize = 50;
+const MAX_COLUMN_LENGTH: usize = 200;
+const MAX_CELL_TEXT_LENGTH: usize = 500;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Workbook {
@@ -95,6 +106,74 @@ pub(crate) struct Assignment {
         skip_serializing_if = "Option::is_none"
     )]
     pub(crate) teacher_comment: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) tasks: Vec<TaskDefinition>,
+    #[serde(
+        rename = "task-solutions",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub(crate) task_solutions: Vec<TaskSolution>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub(crate) enum TaskDefinition {
+    Choice {
+        id: String,
+        prompt: String,
+        multiple: bool,
+        options: Vec<ChoiceOption>,
+        #[serde(rename = "correctAnswers")]
+        correct_answers: Vec<String>,
+    },
+    Table {
+        id: String,
+        prompt: String,
+        columns: Vec<String>,
+        rows: Vec<Vec<TableCell>>,
+        #[serde(rename = "allowPartial")]
+        allow_partial: bool,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct ChoiceOption {
+    pub(crate) id: String,
+    pub(crate) text: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct TableCell {
+    pub(crate) editable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) text: Option<String>,
+    #[serde(rename = "inputType", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) input_type: Option<TableCellInputType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) answer: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum TableCellInputType {
+    Text,
+    Number,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub(crate) enum TaskSolution {
+    Choice {
+        #[serde(rename = "taskId")]
+        task_id: String,
+        selected: Vec<String>,
+    },
+    Table {
+        #[serde(rename = "taskId")]
+        task_id: String,
+        cells: BTreeMap<String, String>,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -175,6 +254,7 @@ pub(crate) fn validate_workbook(workbook: &Workbook, limits: &Limits) -> Result<
     }
 
     for assignment in &workbook.assignments {
+        validate_assignment_tasks(assignment)?;
         for block in assignment.problem.iter().chain(&assignment.solution) {
             match block {
                 ContentBlock::Squared { content } => validate_math_grid(content, limits)?,
@@ -185,6 +265,258 @@ pub(crate) fn validate_workbook(workbook: &Workbook, limits: &Limits) -> Result<
     }
 
     Ok(())
+}
+
+fn validate_assignment_tasks(assignment: &Assignment) -> Result<(), String> {
+    if assignment.tasks.len() > MAX_TASKS_PER_ASSIGNMENT
+        || assignment.task_solutions.len() > MAX_TASKS_PER_ASSIGNMENT
+    {
+        return Err("Առաջադրանքների կամ պատասխանների քանակը սահմանից դուրս է։".to_string());
+    }
+
+    let mut definitions = HashMap::new();
+    for definition in &assignment.tasks {
+        validate_task_definition(definition)?;
+        let id = task_id(definition);
+        if definitions.insert(id, definition).is_some() {
+            return Err("Առաջադրանքների նույնացուցիչները կրկնվում են։".to_string());
+        }
+    }
+
+    let mut answered = HashSet::new();
+    for solution in &assignment.task_solutions {
+        let task_id = match solution {
+            TaskSolution::Choice { task_id, .. } | TaskSolution::Table { task_id, .. } => task_id,
+        };
+        if !answered.insert(task_id.as_str()) {
+            return Err("Նույն առաջադրանքի համար մի քանի պատասխան կա։".to_string());
+        }
+        let Some(definition) = definitions.get(task_id.as_str()) else {
+            return Err("Պատասխանի համապատասխան առաջադրանքը չի գտնվել։".to_string());
+        };
+        match (definition, solution) {
+            (
+                TaskDefinition::Choice {
+                    multiple, options, ..
+                },
+                TaskSolution::Choice { selected, .. },
+            ) => {
+                if selected.len() > options.len() {
+                    return Err("Ընտրված պատասխանների քանակը սխալ է։".to_string());
+                }
+                if !multiple && selected.len() > 1 {
+                    return Err(
+                        "Մեկ ճիշտ պատասխանի դեպքում կարելի է ընտրել միայն մեկ տարբերակ։"
+                            .to_string(),
+                    );
+                }
+                let option_ids: HashSet<&str> =
+                    options.iter().map(|option| option.id.as_str()).collect();
+                let mut seen = HashSet::new();
+                for answer in selected {
+                    if !option_ids.contains(answer.as_str()) {
+                        return Err("Ընտրված տարբերակը չի գտնվել առաջադրանքի մեջ։".to_string());
+                    }
+                    if !seen.insert(answer.as_str()) {
+                        return Err("Ընտրված տարբերակները կրկնվում են։".to_string());
+                    }
+                }
+            }
+            (TaskDefinition::Table { columns, rows, .. }, TaskSolution::Table { cells, .. }) => {
+                for (key, value) in cells {
+                    let Some((row, column)) = parse_task_cell_key(key) else {
+                        return Err("Աղյուսակի պատասխանի բջիջի հասցեն սխալ է։".to_string());
+                    };
+                    let Some(cell) = rows.get(row).and_then(|row| row.get(column)) else {
+                        return Err(
+                            "Աղյուսակի պատասխանը պարունակում է չնախատեսված բջիջ։".to_string()
+                        );
+                    };
+                    if column >= columns.len() || !cell.editable {
+                        return Err(
+                            "Աղյուսակի պատասխանը պարունակում է չնախատեսված բջիջ։".to_string()
+                        );
+                    }
+                    if value.chars().count() > MAX_CELL_TEXT_LENGTH {
+                        return Err("Աղյուսակի բջիջի պատասխանը սխալ է։".to_string());
+                    }
+                }
+            }
+            _ => {
+                return Err("Պատասխանի տեսակը չի համապատասխանում առաջադրանքի տեսակին։".to_string());
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn task_id(definition: &TaskDefinition) -> &str {
+    match definition {
+        TaskDefinition::Choice { id, .. } | TaskDefinition::Table { id, .. } => id,
+    }
+}
+
+fn validate_task_definition(definition: &TaskDefinition) -> Result<(), String> {
+    match definition {
+        TaskDefinition::Choice {
+            id,
+            prompt,
+            multiple,
+            options,
+            correct_answers,
+        } => {
+            if !is_valid_task_id(id) {
+                return Err("Ընտրության առաջադրանքի նույնացուցիչը սխալ է։".to_string());
+            }
+            if prompt.chars().count() > MAX_TASK_PROMPT_LENGTH {
+                return Err("Ընտրության առաջադրանքի հարցումը սխալ է։".to_string());
+            }
+            if options.len() < MIN_CHOICE_OPTIONS || options.len() > MAX_CHOICE_OPTIONS {
+                return Err(format!(
+                    "Ընտրության առաջադրանքը պետք է ունենա {MIN_CHOICE_OPTIONS}–{MAX_CHOICE_OPTIONS} տարբերակ։"
+                ));
+            }
+            let mut option_ids = HashSet::new();
+            for option in options {
+                if !is_valid_task_id(&option.id) {
+                    return Err("Ընտրության տարբերակի նույնացուցիչը սխալ է։".to_string());
+                }
+                if !option_ids.insert(option.id.as_str()) {
+                    return Err("Ընտրության տարբերակների նույնացուցիչները կրկնվում են։".to_string());
+                }
+                if option.text.chars().count() > MAX_OPTION_TEXT_LENGTH {
+                    return Err("Ընտրության տարբերակի տեքստը սխալ է։".to_string());
+                }
+            }
+            if correct_answers.is_empty() || correct_answers.len() > MAX_CHOICE_OPTIONS {
+                return Err("Ճիշտ պատասխանների ցանկը սխալ է։".to_string());
+            }
+            let mut correct = HashSet::new();
+            for answer in correct_answers {
+                if !option_ids.contains(answer.as_str()) {
+                    return Err(
+                        "Ճիշտ պատասխանը պետք է համապատասխանի տարբերակի նույնացուցիչին։".to_string(),
+                    );
+                }
+                if !correct.insert(answer.as_str()) {
+                    return Err("Ճիշտ պատասխանները կրկնվում են։".to_string());
+                }
+            }
+            if !multiple && correct_answers.len() != 1 {
+                return Err("Մեկ ճիշտ պատասխանի դեպքում պետք է նշվի ճիշտ մեկ տարբերակ։".to_string());
+            }
+        }
+        TaskDefinition::Table {
+            id,
+            prompt,
+            columns,
+            rows,
+            allow_partial: _,
+        } => {
+            if !is_valid_task_id(id) {
+                return Err("Աղյուսակի առաջադրանքի նույնացուցիչը սխալ է։".to_string());
+            }
+            if prompt.chars().count() > MAX_TASK_PROMPT_LENGTH {
+                return Err("Աղյուսակի առաջադրանքի հարցումը սխալ է։".to_string());
+            }
+            if columns.is_empty() || columns.len() > MAX_TABLE_COLUMNS {
+                return Err(format!(
+                    "Աղյուսակը պետք է ունենա 1–{MAX_TABLE_COLUMNS} սյուն։"
+                ));
+            }
+            if columns
+                .iter()
+                .any(|column| column.chars().count() > MAX_COLUMN_LENGTH)
+            {
+                return Err("Աղյուսակի սյան վերնագիրը սխալ է։".to_string());
+            }
+            if rows.is_empty() || rows.len() > MAX_TABLE_ROWS {
+                return Err(format!("Աղյուսակը պետք է ունենա 1–{MAX_TABLE_ROWS} տող։"));
+            }
+            let mut editable_cells = 0usize;
+            for (row_index, row) in rows.iter().enumerate() {
+                if row.len() != columns.len() {
+                    return Err(format!(
+                        "Աղյուսակի {}-ին տողի բջիջների քանակը չի համապատասխանում սյուների քանակին։",
+                        row_index + 1
+                    ));
+                }
+                for (column_index, cell) in row.iter().enumerate() {
+                    if cell.editable {
+                        editable_cells += 1;
+                        if cell.text.is_some() {
+                            return Err("Խմբագրվող բջիջը չպետք է պարունակի text դաշտ։".to_string());
+                        }
+                        let Some(input_type) = cell.input_type else {
+                            return Err("Խմբագրվող բջիջի inputType-ը պետք է լինի text կամ number։"
+                                .to_string());
+                        };
+                        let Some(answer) = &cell.answer else {
+                            return Err("Խմբագրվող բջիջի ճիշտ պատասխանը սխալ է։".to_string());
+                        };
+                        if answer.trim().is_empty() || answer.chars().count() > MAX_CELL_TEXT_LENGTH
+                        {
+                            return Err("Խմբագրվող բջիջի ճիշտ պատասխանը սխալ է։".to_string());
+                        }
+                        if input_type == TableCellInputType::Number
+                            && parse_task_number(answer).is_none()
+                        {
+                            return Err("Թվային բջիջի ճիշտ պատասխանը պետք է լինի թիվ։".to_string());
+                        }
+                    } else {
+                        if cell.input_type.is_some() || cell.answer.is_some() {
+                            return Err("Չխմբագրվող բջիջը չպետք է պարունակի պատասխան։".to_string());
+                        }
+                        let Some(text) = &cell.text else {
+                            return Err("Չխմբագրվող բջիջի տեքստը սխալ է։".to_string());
+                        };
+                        if text.chars().count() > MAX_CELL_TEXT_LENGTH {
+                            return Err(format!(
+                                "Աղյուսակի {}-ին տողի {}-ին բջիջը սխալ ձևաչափ ունի։",
+                                row_index + 1,
+                                column_index + 1
+                            ));
+                        }
+                    }
+                }
+            }
+            if editable_cells == 0 {
+                return Err("Աղյուսակը պետք է ունենա առնվազն մեկ խմբագրվող բջիջ։".to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_valid_task_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_TASK_ID_LENGTH
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
+fn parse_task_cell_key(key: &str) -> Option<(usize, usize)> {
+    let rest = key.strip_prefix('r')?;
+    let (row, column) = rest.split_once('c')?;
+    if row.is_empty()
+        || column.is_empty()
+        || !row.bytes().all(|byte| byte.is_ascii_digit())
+        || !column.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((row.parse().ok()?, column.parse().ok()?))
+}
+
+fn parse_task_number(value: &str) -> Option<f64> {
+    let normalized = value.trim().replace(',', ".");
+    if normalized.is_empty() {
+        return None;
+    }
+    let number = normalized.parse::<f64>().ok()?;
+    number.is_finite().then_some(number)
 }
 
 fn validate_math_grid(grid: &MathGridState, limits: &Limits) -> Result<(), String> {

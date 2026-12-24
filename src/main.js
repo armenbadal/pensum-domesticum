@@ -1,5 +1,8 @@
 import "./components/math-grid/math-grid.js";
 import "./components/plane/plane.js";
+import "./components/tasks/index.js";
+import { TaskRegistry } from "./components/task-registry.js";
+import { TaskRenderer } from "./components/task-renderer.js";
 
 const form = document.querySelector("#workbook-form");
 const workbookModeBanner = document.querySelector("#workbook-mode-banner");
@@ -59,6 +62,7 @@ const PLANE_GRID_SPAN = 20;
 const MAX_PLANE_POINTS = 100;
 const MAX_PLANE_SEGMENTS = 200;
 const PLANE_LABEL_PATTERN = /^[A-Z](?:[1-9][0-9]?)?$/;
+const MAX_TASKS_PER_ASSIGNMENT = 100;
 
 let pendingUndo = null;
 
@@ -1266,6 +1270,112 @@ function createAddCommentButton(assignmentNumber, sections) {
   return button;
 }
 
+function nextTaskId(taskList) {
+  const ids = new Set(
+    [...taskList.querySelectorAll(".task-component")]
+      .map(component => component.taskData?.id)
+      .filter(Boolean),
+  );
+  let index = Number(taskList.dataset.nextTaskIndex) || 1;
+  while (ids.has(`task-${index}`)) index += 1;
+  taskList.dataset.nextTaskIndex = String(index + 1);
+  return `task-${index}`;
+}
+
+function createTaskItem(definition, solution, { authoring, readOnly }) {
+  const item = document.createElement("div");
+  item.className = "task-item";
+
+  const host = document.createElement("div");
+  host.className = "task-host";
+  TaskRenderer.render({
+    container: host,
+    definition,
+    solution,
+    authoring,
+    readOnly,
+  });
+  item.append(host);
+
+  if (authoring) {
+    const removeButton = makeButton(
+      "",
+      "button button-danger remove-block-button",
+      () => {
+        const parent = item.parentNode;
+        const nextSibling = item.nextSibling;
+        item.remove();
+        clearOutputWithUndo("Առաջադրանքը ջնջվեց։", () => {
+          const reference = nextSibling?.parentNode === parent ? nextSibling : null;
+          parent?.insertBefore(item, reference);
+          clearOutput("Ջնջումը հետարկվեց։");
+        });
+      },
+    );
+    addButtonIcon(removeButton, "x");
+    removeButton.setAttribute("aria-label", "Հեռացնել առաջադրանքը");
+    removeButton.title = "Հեռացնել";
+    item.append(removeButton);
+  }
+
+  return item;
+}
+
+function createTasksSection(savedTasks, savedSolutions, { authoring, readOnly }) {
+  const section = document.createElement("section");
+  section.className = "content-section assignment-tasks";
+  section.dataset.section = "tasks";
+
+  const heading = document.createElement("div");
+  heading.className = "section-heading";
+  const title = document.createElement("h4");
+  title.textContent = "Ինտերակտիվ առաջադրանքներ";
+  heading.append(title);
+
+  const taskList = document.createElement("div");
+  taskList.className = "task-list";
+  const solutionsByTaskId = new Map(
+    savedSolutions
+      .filter(solution => solution && typeof solution.taskId === "string")
+      .map(solution => [solution.taskId, solution]),
+  );
+  for (const definition of savedTasks) {
+    taskList.append(
+      createTaskItem(
+        definition,
+        solutionsByTaskId.get(definition.id) ?? null,
+        { authoring, readOnly },
+      ),
+    );
+  }
+
+  const tools = document.createElement("div");
+  tools.className = "add-task-tools";
+  tools.hidden = !authoring;
+  if (authoring) {
+    for (const entry of TaskRegistry.list()) {
+      if (typeof entry.createDefault !== "function") continue;
+      const button = makeButton(
+        entry.label,
+        "button button-secondary add-task-button",
+        () => {
+          const definition = entry.createDefault(nextTaskId(taskList));
+          taskList.append(
+            createTaskItem(definition, null, { authoring: true, readOnly: false }),
+          );
+          clearOutput();
+        },
+      );
+      button.title = `Ավելացնել՝ ${entry.label}`;
+      button.setAttribute("aria-label", `Ավելացնել՝ ${entry.label}`);
+      tools.append(button);
+    }
+  }
+
+  section.append(heading, taskList, tools);
+  return section;
+}
+
 function createAssignment(savedAssignment = { problem: [], solution: [] }) {
   const card = document.createElement("article");
   card.className = "assignment-card";
@@ -1273,6 +1383,10 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
   const canEditTeacherContent = isTeacher && !workbookSolved;
   const canEditStudentSolution = !isTeacher && !workbookVerified;
   const savedSolution = savedAssignment.solution;
+  const savedTasks = Array.isArray(savedAssignment.tasks) ? savedAssignment.tasks : [];
+  const savedTaskSolutions = Array.isArray(savedAssignment["task-solutions"])
+    ? savedAssignment["task-solutions"]
+    : [];
 
   const heading = document.createElement("div");
   heading.className = "assignment-heading";
@@ -1307,6 +1421,15 @@ function createAssignment(savedAssignment = { problem: [], solution: [] }) {
     canEditTeacherContent
   );
   sections.append(problemSection);
+  if (savedTasks.length > 0 || canEditTeacherContent) {
+    const taskReadOnly = isTeacher ? workbookSolved : workbookVerified;
+    sections.append(
+      createTasksSection(savedTasks, savedTaskSolutions, {
+        authoring: canEditTeacherContent,
+        readOnly: taskReadOnly,
+      }),
+    );
+  }
   let solutionSection = null;
   if (!isTeacher || savedSolution.length > 0 || workbookSolved) {
     solutionSection = createContentSection(
@@ -1378,7 +1501,10 @@ function collectAssignments() {
     const problemSection = card.querySelector('[data-section="problem"]');
     const solutionSection = card.querySelector('[data-section="solution"]');
     const teacherComment = card.querySelector(".teacher-comment textarea");
-    return {
+    const taskComponents = [
+      ...card.querySelectorAll(".assignment-tasks .task-component"),
+    ];
+    const assignment = {
       problem: collectBlocks(problemSection),
       solution: solutionSection
         ? collectBlocks(solutionSection)
@@ -1387,6 +1513,11 @@ function collectAssignments() {
         ? { "teacher-comment": teacherComment.value }
         : {})
     };
+    if (taskComponents.length > 0) {
+      assignment.tasks = taskComponents.map(component => component.taskData);
+      assignment["task-solutions"] = taskComponents.map(component => component.serialize());
+    }
+    return assignment;
   });
 }
 
@@ -1454,6 +1585,52 @@ function validateWorkbookDocument(documentData) {
         typeof assignment["teacher-comment"] !== "string")
     ) {
       throw new Error("Առաջադրանքի տվյալները սխալ ձևաչափ ունեն։");
+    }
+    if (
+      assignment.tasks !== undefined &&
+      !Array.isArray(assignment.tasks)
+    ) {
+      throw new Error("Առաջադրանքների ցուցակը սխալ ձևաչափ ունի։");
+    }
+    if (
+      assignment["task-solutions"] !== undefined &&
+      !Array.isArray(assignment["task-solutions"])
+    ) {
+      throw new Error("Առաջադրանքների պատասխանների ցուցակը սխալ ձևաչափ ունի։");
+    }
+    const tasks = assignment.tasks ?? [];
+    const taskSolutions = assignment["task-solutions"] ?? [];
+    if (
+      tasks.length > MAX_TASKS_PER_ASSIGNMENT ||
+      taskSolutions.length > MAX_TASKS_PER_ASSIGNMENT
+    ) {
+      throw new Error("Առաջադրանքների կամ պատասխանների քանակը սահմանից դուրս է։");
+    }
+    const tasksById = new Map();
+    for (const task of tasks) {
+      if (!task || typeof task !== "object" || Array.isArray(task)) {
+        throw new Error("Առաջադրանքի տվյալները սխալ ձևաչափ ունեն։");
+      }
+      TaskRegistry.validateDefinition(task);
+      if (tasksById.has(task.id)) {
+        throw new Error("Առաջադրանքների նույնացուցիչները կրկնվում են։");
+      }
+      tasksById.set(task.id, task);
+    }
+    const answeredTaskIds = new Set();
+    for (const solution of taskSolutions) {
+      if (!solution || typeof solution !== "object" || Array.isArray(solution)) {
+        throw new Error("Առաջադրանքի պատասխանը սխալ ձևաչափ ունի։");
+      }
+      const definition = tasksById.get(solution.taskId);
+      if (!definition) {
+        throw new Error("Պատասխանի համապատասխան առաջադրանքը չի գտնվել։");
+      }
+      if (answeredTaskIds.has(solution.taskId)) {
+        throw new Error("Նույն առաջադրանքի համար մի քանի պատասխան կա։");
+      }
+      TaskRegistry.validateSolution(solution, definition);
+      answeredTaskIds.add(solution.taskId);
     }
     for (const blocks of [assignment.problem, assignment.solution]) {
       for (const block of blocks) {

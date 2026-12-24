@@ -616,6 +616,59 @@ textarea[aria-invalid="true"] {
   margin-bottom: 8px;
 }
 
+.assignment-tasks {
+  display: grid;
+  gap: 8px;
+}
+
+.task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.task-host {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.task-item > .remove-block-button {
+  flex: 0 0 auto;
+}
+
+.add-task-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.add-task-button {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: var(--text-xs);
+}
+
+.add-task-button::before {
+  content: "+";
+  font-weight: 700;
+}
+
+.task-unsupported {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #f0d9ae;
+  border-radius: var(--radius-sm);
+  color: #7a4a00;
+  background: #fff8eb;
+  font-size: var(--text-sm);
+}
+
 .add-block-tools {
   display: flex;
   gap: 8px;

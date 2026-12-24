@@ -112,6 +112,230 @@
       "required": ["version", "origin", "points", "segments"],
       "additionalProperties": false
     },
+    "choice-option": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": ["id", "text"],
+      "additionalProperties": false
+    },
+    "choice-task-definition": {
+      "type": "object",
+      "description": "Մեկ կամ մի քանի ճիշտ պատասխանով ընտրության առաջադրանքի սահմանումը։",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "type": {
+          "const": "choice"
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/choice-option"
+          }
+        },
+        "correctAnswers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        }
+      },
+      "required": ["id", "type", "prompt", "multiple", "options", "correctAnswers"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "multiple": {
+                "const": false
+              }
+            },
+            "required": ["multiple"]
+          },
+          "then": {
+            "properties": {
+              "correctAnswers": {
+                "maxItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "table-definition-cell": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "editable": {
+              "const": false
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": ["editable", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "editable": {
+              "const": true
+            },
+            "inputType": {
+              "enum": ["text", "number"]
+            },
+            "answer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "required": ["editable", "inputType", "answer"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "table-task-definition": {
+      "type": "object",
+      "description": "Աղյուսակի լրացման առաջադրանքի սահմանումը։ Չխմբագրվող բջիջները պարունակում են text, իսկ խմբագրվողները՝ inputType և answer։",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "type": {
+          "const": "table"
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/$defs/table-definition-cell"
+            }
+          }
+        },
+        "allowPartial": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "type", "prompt", "columns", "rows", "allowPartial"],
+      "additionalProperties": false
+    },
+    "task-definition": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/choice-task-definition"
+        },
+        {
+          "$ref": "#/$defs/table-task-definition"
+        }
+      ]
+    },
+    "choice-task-solution": {
+      "type": "object",
+      "description": "Սովորողի պատասխանը ընտրության առաջադրանքին։",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "type": {
+          "const": "choice"
+        },
+        "selected": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        }
+      },
+      "required": ["taskId", "type", "selected"],
+      "additionalProperties": false
+    },
+    "table-task-solution": {
+      "type": "object",
+      "description": "Սովորողի լրացրած աղյուսակի խմբագրվող բջիջների պատասխանները։",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "type": {
+          "const": "table"
+        },
+        "cells": {
+          "type": "object",
+          "maxProperties": 1000,
+          "propertyNames": {
+            "pattern": "^r[0-9]+c[0-9]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "required": ["taskId", "type", "cells"],
+      "additionalProperties": false
+    },
+    "task-solution": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/choice-task-solution"
+        },
+        {
+          "$ref": "#/$defs/table-task-solution"
+        }
+      ]
+    },
     "person": {
       "type": "object",
       "properties": {
@@ -248,6 +472,22 @@
           },
           "teacher-comment": {
             "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/task-definition"
+            },
+            "description": "Ուսուցչի սահմանած ինտերակտիվ առաջադրանքները։"
+          },
+          "task-solutions": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/task-solution"
+            },
+            "description": "Սովորողի պատասխանները ինտերակտիվ առաջադրանքներին։"
           }
         },
         "required": ["problem", "solution"]

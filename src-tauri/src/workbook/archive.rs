@@ -1456,6 +1456,234 @@ mod tests {
     }
 
     #[test]
+    fn tasks_and_solutions_round_trip_in_archive() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lesson.pdw");
+        let mut workbook = minimal_workbook();
+        workbook["assignments"] = json!([{
+            "problem": [],
+            "solution": [],
+            "tasks": [
+                {
+                    "type": "choice",
+                    "id": "choice-1",
+                    "prompt": "Ընտրիր ճիշտները։",
+                    "multiple": true,
+                    "options": [
+                        { "id": "a", "text": "Ա" },
+                        { "id": "b", "text": "Բ" },
+                        { "id": "c", "text": "Գ" }
+                    ],
+                    "correctAnswers": ["a", "c"]
+                },
+                {
+                    "type": "table",
+                    "id": "table-1",
+                    "prompt": "Լրացրու աղյուսակը։",
+                    "columns": ["Օրինակ", "Պատասխան"],
+                    "rows": [
+                        [
+                            { "editable": false, "text": "1 + 1" },
+                            { "editable": true, "inputType": "number", "answer": "2" }
+                        ],
+                        [
+                            { "editable": false, "text": "Մայրաքաղաք" },
+                            { "editable": true, "inputType": "text", "answer": "Երևան" }
+                        ]
+                    ],
+                    "allowPartial": true
+                }
+            ],
+            "task-solutions": [
+                { "taskId": "choice-1", "type": "choice", "selected": ["a", "c"] },
+                {
+                    "taskId": "table-1",
+                    "type": "table",
+                    "cells": { "r0c1": "2", "r1c1": "Երևան" }
+                }
+            ]
+        }]);
+
+        write_workbook_archive(path.to_string_lossy().into_owned(), workbook).unwrap();
+
+        let opened = read_workbook_archive(path.to_string_lossy().into_owned()).unwrap();
+        let assignment = &opened["assignments"][0];
+        assert_eq!(assignment["tasks"][0]["type"], "choice");
+        assert_eq!(assignment["tasks"][0]["multiple"], true);
+        assert_eq!(assignment["tasks"][0]["correctAnswers"], json!(["a", "c"]));
+        assert_eq!(assignment["tasks"][1]["type"], "table");
+        assert_eq!(assignment["tasks"][1]["allowPartial"], true);
+        assert_eq!(assignment["tasks"][1]["rows"][1][1]["inputType"], "text");
+        assert_eq!(assignment["tasks"][1]["rows"][1][1]["answer"], "Երևան");
+        assert_eq!(
+            assignment["task-solutions"][0]["selected"],
+            json!(["a", "c"])
+        );
+        assert_eq!(assignment["task-solutions"][1]["cells"]["r0c1"], "2");
+    }
+
+    #[test]
+    fn legacy_assignment_without_tasks_remains_compatible() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("legacy.pdw");
+        let workbook = json!({
+            "formatVersion": 2,
+            "solved": false,
+            "title": "Հին տետրակ",
+            "description": "",
+            "teacher": {
+                "name": "Ուսուցիչ",
+                "email": "teacher@example.com"
+            },
+            "created-at": "2026-11-11",
+            "assignments": [{
+                "problem": [{
+                    "type": "text",
+                    "content": "Հին առաջադրանք"
+                }],
+                "solution": []
+            }]
+        });
+        let workbook_json = serde_json::to_vec(&workbook).unwrap();
+        write_test_archive(&path, &[("workbook.json", &workbook_json)]);
+
+        let opened = read_workbook_archive(path.to_string_lossy().into_owned()).unwrap();
+        let assignment = &opened["assignments"][0];
+        assert_eq!(assignment["problem"][0]["content"], "Հին առաջադրանք");
+        assert!(assignment.get("tasks").is_none());
+        assert!(assignment.get("task-solutions").is_none());
+
+        let saved_path = directory.path().join("legacy-saved.pdw");
+        write_workbook_archive(saved_path.to_string_lossy().into_owned(), opened).unwrap();
+        let saved = read_workbook_archive(saved_path.to_string_lossy().into_owned()).unwrap();
+        assert!(saved["assignments"][0].get("tasks").is_none());
+        assert!(saved["assignments"][0].get("task-solutions").is_none());
+    }
+
+    #[test]
+    fn rejects_invalid_task_definitions_and_solutions() {
+        let parse = |tasks: Value, task_solutions: Value| -> Result<(), String> {
+            let workbook: Workbook = serde_json::from_value(json!({
+                "formatVersion": 2,
+                "solved": false,
+                "title": "Դաս",
+                "description": "",
+                "teacher": {
+                    "name": "Ուսուցիչ",
+                    "email": "teacher@example.com"
+                },
+                "created-at": "2026-11-11",
+                "assignments": [{
+                    "problem": [],
+                    "solution": [],
+                    "tasks": tasks,
+                    "task-solutions": task_solutions
+                }]
+            }))
+            .map_err(|error| error.to_string())?;
+            validate_workbook(&workbook, &DEFAULT_LIMITS)
+        };
+
+        let choice = json!({
+            "type": "choice",
+            "id": "choice-1",
+            "prompt": "Ընտրիր։",
+            "multiple": false,
+            "options": [
+                { "id": "a", "text": "Ա" },
+                { "id": "b", "text": "Բ" }
+            ],
+            "correctAnswers": ["a"]
+        });
+        let table = json!({
+            "type": "table",
+            "id": "table-1",
+            "prompt": "Լրացրու։",
+            "columns": ["Օրինակ", "Պատասխան"],
+            "rows": [[
+                { "editable": false, "text": "1 + 1" },
+                { "editable": true, "inputType": "number", "answer": "2" }
+            ]],
+            "allowPartial": false
+        });
+
+        assert!(
+            parse(
+                json!([choice, table]),
+                json!([
+                    { "taskId": "choice-1", "type": "choice", "selected": ["a"] },
+                    { "taskId": "table-1", "type": "table", "cells": { "r0c1": "2" } }
+                ])
+            )
+            .is_ok()
+        );
+
+        let invalid_cases: Vec<(Value, Value)> = vec![
+            (json!([{ "type": "essay", "id": "essay-1" }]), json!([])),
+            (
+                json!([choice]),
+                json!([{ "taskId": "choice-1", "type": "choice", "selected": ["missing"] }]),
+            ),
+            (
+                json!([choice]),
+                json!([{ "taskId": "choice-1", "type": "table", "cells": {} }]),
+            ),
+            (json!([choice, choice.clone()]), json!([])),
+            (
+                json!([choice]),
+                json!([
+                    { "taskId": "choice-1", "type": "choice", "selected": [] },
+                    { "taskId": "choice-1", "type": "choice", "selected": [] }
+                ]),
+            ),
+            (
+                json!([table]),
+                json!([{ "taskId": "unknown", "type": "table", "cells": {} }]),
+            ),
+            (
+                json!([table.clone()]),
+                json!([{ "taskId": "table-1", "type": "table", "cells": { "r0c0": "x" } }]),
+            ),
+            (
+                json!([table]),
+                json!([{ "taskId": "table-1", "type": "table", "cells": { "bad": "x" } }]),
+            ),
+            (
+                json!([{
+                    "type": "table",
+                    "id": "table-2",
+                    "prompt": "Սխալ աղյուսակ",
+                    "columns": ["Ա", "Բ"],
+                    "rows": [[{ "editable": false, "text": "միայն մեկ բջիջ" }]],
+                    "allowPartial": false
+                }]),
+                json!([]),
+            ),
+            (
+                json!([{
+                    "type": "choice",
+                    "id": "choice-2",
+                    "prompt": "Սխալ ընտրություն",
+                    "multiple": false,
+                    "options": [
+                        { "id": "a", "text": "Ա" },
+                        { "id": "b", "text": "Բ" }
+                    ],
+                    "correctAnswers": ["a", "b"]
+                }]),
+                json!([]),
+            ),
+        ];
+
+        for (tasks, solutions) in invalid_cases {
+            assert!(
+                parse(tasks, solutions).is_err(),
+                "invalid task data was accepted"
+            );
+        }
+    }
+
+    #[test]
     fn rejects_invalid_plane_states() {
         let parse_plane = |content: Value| -> Workbook {
             serde_json::from_value(json!({
